@@ -1,2 +1,5 @@
 # Libraries installed by Composer. Reinstall with: composer install
 /vendor/
+
+# gitignore the user account creation quarry
+/database/02_create_app_user.sql
