@@ -1,0 +1,11 @@
+{
+    "name": "kazunkanchana/eventdesk",
+    "description": "EventDesk is a web application for event registration and QR code attendance, built for my MIT4301 Independent Study.",
+    "authors": [
+        {
+            "name": "Kasun Kanchana",
+            "email": "kazun.kanchana@gmail.com"
+        }
+    ],
+    "require": {}
+}
