@@ -1,13 +1,94 @@
 <?php
+// organiser-events.php: the organiser's list of their own events (CRUD 1: Read).
+
 require_once __DIR__ . '/includes/init.php';
 require_role('organiser');   // only organisers may open this page
 
 $currentUser = current_user();
+
+// Message sent back from the event form, for example organiser-events.php?created=1
+$message = '';
+if (isset($_GET['created'])) {
+    $message = 'The event has been created as a draft.';
+}
+
+// Read only this organiser's events, with the number of sessions and the first session time
+$pdo = db();
+$sql = 'SELECT e.event_id, e.title, e.venue, e.capacity, e.status,
+               COUNT(s.session_id) AS session_count,
+               MIN(s.start_time) AS first_session
+        FROM events e
+        LEFT JOIN sessions s ON s.event_id = e.event_id
+        WHERE e.organiser_id = :organiser_id
+        GROUP BY e.event_id
+        ORDER BY e.created_at DESC';
+$statement = $pdo->prepare($sql);
+$statement->execute(['organiser_id' => $currentUser['id']]);
+$events = $statement->fetchAll();   // every row, as a list of arrays
+
 $pageTitle = 'My events';
 require __DIR__ . '/includes/header.php';
 ?>
 
-<h1 class="h3">My events</h1>
-<p>Welcome, <?php echo e($currentUser['name']); ?>. Your events will be listed here in Step 6.</p>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">My events</h1>
+  <a href="event-form.php" class="btn btn-primary">New event</a>
+</div>
+
+<?php if ($message !== '') { ?>
+  <div class="alert alert-success"><?php echo e($message); ?></div>
+<?php } ?>
+
+<?php if (count($events) === 0) { ?>
+
+  <div class="alert alert-info">
+    You have not created any events yet. Click <strong>New event</strong> to start.
+  </div>
+
+<?php } else { ?>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle bg-white">
+      <thead class="table-light">
+        <tr>
+          <th>Title</th>
+          <th>Venue</th>
+          <th>First session</th>
+          <th class="text-center">Sessions</th>
+          <th class="text-center">Capacity</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($events as $event) { ?>
+          <?php
+          // Choose a badge colour for the status
+          $badgeClass = 'bg-secondary';   // draft
+          if ($event['status'] === 'published') {
+              $badgeClass = 'bg-success';
+          } elseif ($event['status'] === 'completed') {
+              $badgeClass = 'bg-dark';
+          }
+          ?>
+          <tr>
+            <td><?php echo e($event['title']); ?></td>
+            <td><?php echo e($event['venue']); ?></td>
+            <td><?php echo e(format_datetime($event['first_session'])); ?></td>
+            <td class="text-center"><?php echo e($event['session_count']); ?></td>
+            <td class="text-center"><?php echo e($event['capacity']); ?></td>
+            <td><span class="badge <?php echo $badgeClass; ?>"><?php echo e(ucfirst($event['status'])); ?></span></td>
+            <td class="text-end">
+              <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
+              <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
+              <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Report</a>
+            </td>
+          </tr>
+        <?php } ?>
+      </tbody>
+    </table>
+  </div>
+
+<?php } ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

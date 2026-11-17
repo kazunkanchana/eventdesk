@@ -1,0 +1,202 @@
+<?php
+// event-form.php: create a new event (CRUD 1: Create).
+// In Step 7 this same page will also edit an existing event.
+
+require_once __DIR__ . '/includes/init.php';
+require_role('organiser');
+
+$currentUser = current_user();
+
+// The attendance rule choices (FR-04). A dropdown keeps the value to a few sensible options.
+// They are text, so the check below can compare them exactly.
+$attendanceOptions = ['50', '60', '70', '75', '80', '90', '100'];
+
+// Starting values for an empty form
+$title = '';
+$description = '';
+$venue = '';
+$capacity = '';
+$deadline = '';        // the format a datetime-local box uses, for example 2026-12-01T17:00
+$attendancePct = '75';
+$errors = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    // 1. Read the form
+    $title = trim(post_value('title'));
+    $description = trim(post_value('description'));
+    $venue = trim(post_value('venue'));
+    $capacity = trim(post_value('capacity'));
+    $deadline = trim(post_value('registration_deadline'));
+    $attendancePct = post_value('min_attendance_pct');
+
+    // 2. Check every field on the server (FR-04)
+    if ($title === '') {
+        $errors['title'] = 'Please enter a title.';
+    } elseif (mb_strlen($title) > 150) {
+        $errors['title'] = 'The title can be at most 150 characters.';
+    }
+
+    if (mb_strlen($description) > 2000) {
+        $errors['description'] = 'The description can be at most 2,000 characters.';
+    }
+
+    if ($venue === '') {
+        $errors['venue'] = 'Please enter the venue.';
+    } elseif (mb_strlen($venue) > 150) {
+        $errors['venue'] = 'The venue can be at most 150 characters.';
+    }
+
+    // Capacity must be a whole number from 1 to 10,000.
+    // filter_var() gives back the number, or false if the text is not a whole number in that range.
+    $capacityNumber = filter_var($capacity, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 10000]
+    ]);
+    if ($capacityNumber === false) {
+        $errors['capacity'] = 'Capacity must be a whole number between 1 and 10,000.';
+    }
+
+    // The deadline must be a real date and time, and in the future
+    $deadlineDate = DateTime::createFromFormat('Y-m-d\TH:i', $deadline);
+    if ($deadline === '') {
+        $errors['registration_deadline'] = 'Please choose the registration deadline.';
+    } elseif ($deadlineDate === false || $deadlineDate->format('Y-m-d\TH:i') !== $deadline) {
+        $errors['registration_deadline'] = 'Please choose a valid date and time.';
+    } elseif ($deadlineDate <= new DateTime()) {
+        $errors['registration_deadline'] = 'The registration deadline must be in the future.';
+    }
+
+    // The attendance rule must be exactly one of the dropdown choices
+    if (!in_array($attendancePct, $attendanceOptions, true)) {
+        $errors['min_attendance_pct'] = 'Please choose the minimum attendance from the list.';
+        $attendancePct = '75';
+    }
+
+    // 3. No errors: save the event. New events always start as drafts (FR-06).
+    if (count($errors) === 0) {
+        $pdo = db();
+        $sql = 'INSERT INTO events (organiser_id, title, description, venue, capacity,
+                                    registration_deadline, min_attendance_pct)
+                VALUES (:organiser_id, :title, :description, :venue, :capacity,
+                        :deadline, :attendance)';
+        $statement = $pdo->prepare($sql);
+        $statement->execute([
+            'organiser_id' => $currentUser['id'],   // from the session, never from the form
+            'title' => $title,
+            'description' => $description,
+            'venue' => $venue,
+            'capacity' => $capacityNumber,
+            'deadline' => $deadlineDate->format('Y-m-d H:i:s'),   // the format MySQL expects
+            'attendance' => $attendancePct,
+        ]);
+
+        redirect('organiser-events.php?created=1');
+    }
+}
+?>
+
+
+<?php
+$pageTitle = 'New event';
+require __DIR__ . '/includes/header.php';
+?>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h3 mb-3">New event</h1>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-body p-4">
+        <form method="post" action="event-form.php" novalidate>
+
+          <!-- Title -->
+          <div class="mb-3">
+            <label for="title" class="form-label">Title</label>
+            <input type="text" id="title" name="title" maxlength="150"
+                   class="form-control <?php if (isset($errors['title'])) { echo 'is-invalid'; } ?>"
+                   value="<?php echo e($title); ?>">
+            <?php if (isset($errors['title'])) { ?>
+              <div class="invalid-feedback"><?php echo e($errors['title']); ?></div>
+            <?php } ?>
+          </div>
+
+          <!-- Description (optional) -->
+          <div class="mb-3">
+            <label for="description" class="form-label">Description <span class="text-muted">(optional)</span></label>
+            <textarea id="description" name="description" rows="3" maxlength="2000"
+                      class="form-control <?php if (isset($errors['description'])) { echo 'is-invalid'; } ?>"><?php echo e($description); ?></textarea>
+            <?php if (isset($errors['description'])) { ?>
+              <div class="invalid-feedback"><?php echo e($errors['description']); ?></div>
+            <?php } ?>
+          </div>
+
+          <!-- Venue -->
+          <div class="mb-3">
+            <label for="venue" class="form-label">Venue</label>
+            <input type="text" id="venue" name="venue" maxlength="150"
+                   class="form-control <?php if (isset($errors['venue'])) { echo 'is-invalid'; } ?>"
+                   value="<?php echo e($venue); ?>">
+            <?php if (isset($errors['venue'])) { ?>
+              <div class="invalid-feedback"><?php echo e($errors['venue']); ?></div>
+            <?php } ?>
+          </div>
+
+          <div class="row">
+            <!-- Capacity -->
+            <div class="col-md-4 mb-3">
+              <label for="capacity" class="form-label">Capacity</label>
+              <input type="number" id="capacity" name="capacity" min="1" max="10000"
+                     class="form-control <?php if (isset($errors['capacity'])) { echo 'is-invalid'; } ?>"
+                     value="<?php echo e($capacity); ?>">
+              <?php if (isset($errors['capacity'])) { ?>
+                <div class="invalid-feedback"><?php echo e($errors['capacity']); ?></div>
+              <?php } ?>
+            </div>
+
+            <!-- Registration deadline -->
+            <div class="col-md-4 mb-3">
+              <label for="registration_deadline" class="form-label">Registration deadline</label>
+              <input type="datetime-local" id="registration_deadline" name="registration_deadline"
+                     class="form-control <?php if (isset($errors['registration_deadline'])) { echo 'is-invalid'; } ?>"
+                     value="<?php echo e($deadline); ?>">
+              <?php if (isset($errors['registration_deadline'])) { ?>
+                <div class="invalid-feedback"><?php echo e($errors['registration_deadline']); ?></div>
+              <?php } ?>
+            </div>
+
+            <!-- Minimum attendance (dropdown) -->
+            <div class="col-md-4 mb-3">
+              <label for="min_attendance_pct" class="form-label">Minimum attendance</label>
+              <select id="min_attendance_pct" name="min_attendance_pct"
+                      class="form-select <?php if (isset($errors['min_attendance_pct'])) { echo 'is-invalid'; } ?>">
+                <?php foreach ($attendanceOptions as $option) { ?>
+                  <option value="<?php echo e($option); ?>" <?php if ($option === $attendancePct) { echo 'selected'; } ?>>
+                    <?php echo e($option); ?>% of sessions
+                  </option>
+                <?php } ?>
+              </select>
+              <?php if (isset($errors['min_attendance_pct'])) { ?>
+                <div class="invalid-feedback"><?php echo e($errors['min_attendance_pct']); ?></div>
+              <?php } ?>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save as draft</button>
+            <a href="organiser-events.php" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Sessions are added after the event is saved (Step 8) -->
+    <div class="card">
+      <div class="card-body text-muted">
+        <h2 class="h5">Sessions</h2>
+        Save the event first. You can then add its sessions here.
+      </div>
+    </div>
+  </div>
+</div>
+
+<?php require __DIR__ . '/includes/footer.php'; ?>

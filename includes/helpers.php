@@ -40,3 +40,13 @@ function post_value($name)
     }
     return '';
 }
+
+// format_datetime() turns a database date such as 2026-12-05 09:00:00 into 5 Dec 2026, 09:00.
+// It gives back a dash when there is no date (for example, an event with no sessions yet).
+function format_datetime($value)
+{
+    if ($value === null || $value === '') {
+        return '-';
+    }
+    return date('j M Y, H:i', strtotime($value));
+}
