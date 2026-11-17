@@ -8,6 +8,7 @@ if (!isset($pageTitle)) {
 
 $user = current_user();   // null when nobody is logged in
 ?>
+
 <!doctype html>
 <html lang="en">
 <head>
