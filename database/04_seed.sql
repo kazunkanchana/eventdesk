@@ -26,3 +26,8 @@ INSERT INTO sessions (event_id, title, start_time, end_time) VALUES
   (1, 'Day 1 afternoon: Record keeping', '2026-12-05 13:30:00', '2026-12-05 16:30:00'),
   (1, 'Day 2 morning: Field visit',      '2026-12-06 08:30:00', '2026-12-06 12:00:00'),
   (2, 'Drip system basics',              '2027-01-15 09:00:00', '2027-01-15 12:00:00');
+
+UPDATE users SET password_hash = 'PASTE_ORGANISER_HASH' WHERE user_id = 1;
+UPDATE users SET password_hash = 'PASTE_PARTICIPANT_HASH' WHERE user_id = 2;
+
+SELECT user_id, email, password_hash FROM users WHERE user_id IN (1, 2);
