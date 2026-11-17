@@ -1,17 +1,27 @@
 <?php
-// Opens a connection to the EventDesk database.
-// Settings come from config/config.php, which is not in Git.
+// db.php: opens a connection to the EventDesk database.
+// The settings come from config/config.php, which is kept out of Git.
 
-function db(): PDO
+function db()
 {
-
+    // Load the settings array from config.php.
+    // require (not require_once) gives back the array every time db() is called.
     $config = require __DIR__ . '/../config/config.php';
-    $db = $config['db'];
+    $settings = $config['db'];
 
-    $dsn = "mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4";
+    // The DSN (Data Source Name) tells PDO which database server and database to use
+    $dsn = 'mysql:host=' . $settings['host']
+         . ';port=' . $settings['port']
+         . ';dbname=' . $settings['name']
+         . ';charset=utf8mb4';
 
-        return new PDO($dsn, $db['user'], $db['password'], [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
+    // Options for the connection
+    $options = [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,        // stop with an error (exception) if a query fails
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,   // give rows as arrays with column names as keys
+    ];
+
+    // Connect, then hand the connection back to the page that called db()
+    $pdo = new PDO($dsn, $settings['user'], $settings['password'], $options);
+    return $pdo;
 }
