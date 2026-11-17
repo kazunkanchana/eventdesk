@@ -1,0 +1,111 @@
+<?php
+// login.php: log in with email and password (FR-02).
+
+require_once __DIR__ . '/includes/init.php';
+
+// Someone who is already logged in does not need to log in again
+if (current_user() !== null) {
+    redirect('index.php');
+}
+
+$email = '';
+$error = '';
+$message = '';
+
+// Messages sent from other pages in the address, for example login.php?signed_up=1
+if (isset($_GET['signed_up'])) {
+    $message = 'Your account has been created. Please log in.';
+}
+if (isset($_GET['logged_out'])) {
+    $message = 'You have been logged out.';
+}
+if (isset($_GET['need_login'])) {
+    $message = 'Please log in to open that page.';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $email = trim(post_value('email'));
+    $password = post_value('password');
+
+    if ($email === '' || $password === '') {
+        $error = 'Please enter your email and password.';
+    } else {
+        // Find the account with this email (a prepared statement, as in sign-up)
+        $pdo = db();
+        $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role
+                                    FROM users
+                                    WHERE email = :email');
+        $statement->execute(['email' => $email]);
+        $account = $statement->fetch();   // the row as an array, or false if no account has this email
+
+        if ($account !== false && password_verify($password, $account['password_hash'])) {
+
+            // Correct: give the visitor a brand new session ID, then remember who they are
+            session_regenerate_id(true);
+
+            $_SESSION['user'] = [
+                'id' => $account['user_id'],
+                'name' => $account['full_name'],
+                'role' => $account['role'],
+            ];
+
+            // Send each role to its own starting page
+            if ($account['role'] === 'organiser') {
+                redirect('organiser-events.php');
+            } else {
+                redirect('index.php');
+            }
+
+        } else {
+            // The same message for a wrong email and a wrong password (see the note below)
+            $error = 'The email or password is not correct.';
+        }
+    }
+}
+?>
+
+<?php
+$pageTitle = 'Log in';
+require __DIR__ . '/includes/header.php';
+?>
+
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Log in</h1>
+
+        <?php if ($message !== '') { ?>
+          <div class="alert alert-success"><?php echo e($message); ?></div>
+        <?php } ?>
+
+        <?php if ($error !== '') { ?>
+          <div class="alert alert-danger"><?php echo e($error); ?></div>
+        <?php } ?>
+
+        <form method="post" action="login.php" novalidate>
+          <div class="mb-3">
+            <label for="email" class="form-label">Email address</label>
+            <input type="email" id="email" name="email" class="form-control"
+                   value="<?php echo e($email); ?>" autocomplete="email">
+          </div>
+
+          <div class="mb-3">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" id="password" name="password" class="form-control"
+                   autocomplete="current-password">
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">Log in</button>
+        </form>
+
+        <p class="text-center small mt-3 mb-0">
+          No account yet? <a href="signup.php">Sign up</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<?php require __DIR__ . '/includes/footer.php'; ?>

@@ -9,3 +9,4 @@ session_start([
 
 require_once __DIR__ . '/db.php';        // db(): the shared database connection from Chapter 3
 require_once __DIR__ . '/helpers.php';   // e(), current_user(), redirect()
+require_once __DIR__ . '/auth.php';      // require_login(), require_role()
