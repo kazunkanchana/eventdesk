@@ -29,3 +29,14 @@ function redirect($path)
     header('Location: ' . $path);   // tells the browser "load this address instead"
     exit;                            // stop here, so nothing below runs
 }
+
+// post_value() reads one field from a submitted form.
+// It gives back '' if the field was not sent, or if it is not plain text
+// (someone could send a list instead of a string by editing the form).
+function post_value($name)
+{
+    if (isset($_POST[$name]) && is_string($_POST[$name])) {
+        return $_POST[$name];
+    }
+    return '';
+}
