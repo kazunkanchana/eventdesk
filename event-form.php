@@ -20,6 +20,44 @@ $deadline = '';        // the format a datetime-local box uses, for example 2026
 $attendancePct = '75';
 $errors = [];
 
+// One database connection for the whole page
+$pdo = db();
+
+// Edit mode: event-form.php?id=3 edits event 3. Without an id, the page creates a new event.
+$eventId = 0;
+if (isset($_GET['id'])) {
+    $eventId = (int) $_GET['id'];   // (int) turns the text into a whole number; anything odd becomes 0
+}
+
+if ($eventId > 0) {
+    // Load the event, but only if it belongs to this organiser
+    $statement = $pdo->prepare('SELECT * FROM events
+                                WHERE event_id = :event_id AND organiser_id = :organiser_id');
+    $statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+    $event = $statement->fetch();
+
+    if ($event === false) {
+        // Not found, or it belongs to someone else: the same message for both
+        http_response_code(404);
+        $pageTitle = 'Event not found';
+        require __DIR__ . '/includes/header.php';
+        echo '<div class="alert alert-warning">Event not found.</div>';
+        require __DIR__ . '/includes/footer.php';
+        exit;
+    }
+
+    // On the first visit, fill the form with the saved values.
+    // (After a submit, the form keeps what the organiser typed instead.)
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        $title = $event['title'];
+        $description = $event['description'];
+        $venue = $event['venue'];
+        $capacity = (string) $event['capacity'];
+        $deadline = date('Y-m-d\TH:i', strtotime($event['registration_deadline']));   // the datetime-local format
+        $attendancePct = (string) $event['min_attendance_pct'];
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 1. Read the form
@@ -72,25 +110,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $attendancePct = '75';
     }
 
-    // 3. No errors: save the event. New events always start as drafts (FR-06).
+    // 3. No errors: save the event
     if (count($errors) === 0) {
-        $pdo = db();
-        $sql = 'INSERT INTO events (organiser_id, title, description, venue, capacity,
-                                    registration_deadline, min_attendance_pct)
-                VALUES (:organiser_id, :title, :description, :venue, :capacity,
-                        :deadline, :attendance)';
-        $statement = $pdo->prepare($sql);
-        $statement->execute([
-            'organiser_id' => $currentUser['id'],   // from the session, never from the form
-            'title' => $title,
-            'description' => $description,
-            'venue' => $venue,
-            'capacity' => $capacityNumber,
-            'deadline' => $deadlineDate->format('Y-m-d H:i:s'),   // the format MySQL expects
-            'attendance' => $attendancePct,
-        ]);
 
-        redirect('organiser-events.php?created=1');
+        if ($eventId > 0) {
+            // Edit: update the existing event. organiser_id is in the WHERE again,
+            // so even a tampered request can only ever change the owner's own row.
+            $sql = 'UPDATE events
+                    SET title = :title, description = :description, venue = :venue,
+                        capacity = :capacity, registration_deadline = :deadline,
+                        min_attendance_pct = :attendance
+                    WHERE event_id = :event_id AND organiser_id = :organiser_id';
+            $statement = $pdo->prepare($sql);
+            $statement->execute([
+                'title' => $title,
+                'description' => $description,
+                'venue' => $venue,
+                'capacity' => $capacityNumber,
+                'deadline' => $deadlineDate->format('Y-m-d H:i:s'),
+                'attendance' => $attendancePct,
+                'event_id' => $eventId,
+                'organiser_id' => $currentUser['id'],
+            ]);
+
+            redirect('organiser-events.php?updated=1');
+
+        } else {
+            // New: insert a new event. New events always start as drafts (FR-06).
+            $sql = 'INSERT INTO events (organiser_id, title, description, venue, capacity,
+                                        registration_deadline, min_attendance_pct)
+                    VALUES (:organiser_id, :title, :description, :venue, :capacity,
+                            :deadline, :attendance)';
+            $statement = $pdo->prepare($sql);
+            $statement->execute([
+                'organiser_id' => $currentUser['id'],   // from the session, never from the form
+                'title' => $title,
+                'description' => $description,
+                'venue' => $venue,
+                'capacity' => $capacityNumber,
+                'deadline' => $deadlineDate->format('Y-m-d H:i:s'),
+                'attendance' => $attendancePct,
+            ]);
+
+            redirect('organiser-events.php?created=1');
+        }
     }
 }
 ?>
@@ -98,16 +161,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <?php
 $pageTitle = 'New event';
+if ($eventId > 0) {
+    $pageTitle = 'Edit event';
+}
 require __DIR__ . '/includes/header.php';
 ?>
 
 <div class="row justify-content-center">
   <div class="col-lg-8">
-    <h1 class="h3 mb-3">New event</h1>
+    <h1 class="h3 mb-3"><?php echo e($pageTitle); ?></h1>
 
     <div class="card shadow-sm mb-4">
       <div class="card-body p-4">
-        <form method="post" action="event-form.php" novalidate>
+        <form method="post" action="event-form.php<?php if ($eventId > 0) { echo '?id=' . e($eventId); } ?>" novalidate>
 
           <!-- Title -->
           <div class="mb-3">
@@ -182,7 +248,9 @@ require __DIR__ . '/includes/header.php';
           </div>
 
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">Save as draft</button>
+            <button type="submit" class="btn btn-primary">
+                <?php if ($eventId > 0) { echo 'Save changes'; } else { echo 'Save as draft'; } ?>
+            </button>
             <a href="organiser-events.php" class="btn btn-outline-secondary">Cancel</a>
           </div>
         </form>

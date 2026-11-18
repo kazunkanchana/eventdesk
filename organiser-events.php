@@ -7,7 +7,23 @@ require_role('organiser');   // only organisers may open this page
 $currentUser = current_user();
 
 // Message sent back from the event form, for example organiser-events.php?created=1
+// Messages sent back from other pages, for example organiser-events.php?created=1
 $message = '';
+$messageType = 'success';   // the Bootstrap alert colour
+
+if (isset($_GET['created'])) {
+    $message = 'The event has been created as a draft.';
+}
+if (isset($_GET['updated'])) {
+    $message = 'Your changes have been saved.';
+}
+if (isset($_GET['deleted'])) {
+    $message = 'The draft event and its sessions have been deleted.';
+}
+if (isset($_GET['not_deleted'])) {
+    $message = 'That event could not be deleted. Only your own draft events can be deleted.';
+    $messageType = 'warning';
+}
 if (isset($_GET['created'])) {
     $message = 'The event has been created as a draft.';
 }
@@ -36,7 +52,7 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <?php if ($message !== '') { ?>
-  <div class="alert alert-success"><?php echo e($message); ?></div>
+  <div class="alert alert-<?php echo $messageType; ?>"><?php echo e($message); ?></div>
 <?php } ?>
 
 <?php if (count($events) === 0) { ?>
@@ -82,6 +98,13 @@ require __DIR__ . '/includes/header.php';
               <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
               <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
               <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Report</a>
+                <?php if ($event['status'] === 'draft') { ?>
+                <form method="post" action="event-delete.php" class="d-inline"
+                        onsubmit="return confirm('Delete this draft event and its sessions? This cannot be undone.');">
+                    <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+                <?php } ?>
             </td>
           </tr>
         <?php } ?>
