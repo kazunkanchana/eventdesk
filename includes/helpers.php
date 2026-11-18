@@ -50,3 +50,25 @@ function format_datetime($value)
     }
     return date('j M Y, H:i', strtotime($value));
 }
+
+// parse_datetime_local() turns the text from a datetime-local box (for example 2026-12-05T09:00)
+// into a DateTime. It gives back false if the text is not a real date and time.
+function parse_datetime_local($value)
+{
+    $date = DateTime::createFromFormat('Y-m-d\TH:i', $value);
+    if ($date === false || $date->format('Y-m-d\TH:i') !== $value) {
+        return false;
+    }
+    return $date;
+}
+
+// show_not_found() shows a "not found" message in the normal layout and stops the script.
+function show_not_found($message)
+{
+    http_response_code(404);
+    $pageTitle = 'Not found';
+    require __DIR__ . '/header.php';
+    echo '<div class="alert alert-warning">' . e($message) . '</div>';
+    require __DIR__ . '/footer.php';
+    exit;
+}

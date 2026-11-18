@@ -6,7 +6,6 @@ require_role('organiser');   // only organisers may open this page
 
 $currentUser = current_user();
 
-// Message sent back from the event form, for example organiser-events.php?created=1
 // Messages sent back from other pages, for example organiser-events.php?created=1
 $message = '';
 $messageType = 'success';   // the Bootstrap alert colour
@@ -24,8 +23,12 @@ if (isset($_GET['not_deleted'])) {
     $message = 'That event could not be deleted. Only your own draft events can be deleted.';
     $messageType = 'warning';
 }
-if (isset($_GET['created'])) {
-    $message = 'The event has been created as a draft.';
+if (isset($_GET['published'])) {
+    $message = 'The event has been published. Participants can now see it.';
+}
+if (isset($_GET['not_published'])) {
+    $message = 'That event could not be published. Only your own draft events with at least one session can be published.';
+    $messageType = 'warning';
 }
 
 // Read only this organiser's events, with the number of sessions and the first session time

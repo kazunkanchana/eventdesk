@@ -1,6 +1,6 @@
 <?php
-// event-form.php: create a new event (CRUD 1: Create).
-// In Step 7 this same page will also edit an existing event.
+// event-form.php: create a new event, or edit an existing one (CRUD 1: Create and Update).
+// In edit mode it also lists the event's sessions (CRUD 2: Read) and offers Publish (FR-06).
 
 require_once __DIR__ . '/includes/init.php';
 require_role('organiser');
@@ -56,6 +56,32 @@ if ($eventId > 0) {
         $deadline = date('Y-m-d\TH:i', strtotime($event['registration_deadline']));   // the datetime-local format
         $attendancePct = (string) $event['min_attendance_pct'];
     }
+}
+
+// In edit mode, load this event's sessions for the Sessions card (CRUD 2: Read).
+// The event's owner has already been checked above.
+$sessions = [];
+if ($eventId > 0) {
+    $statement = $pdo->prepare('SELECT session_id, title, start_time, end_time
+                                FROM sessions
+                                WHERE event_id = :event_id
+                                ORDER BY start_time');
+    $statement->execute(['event_id' => $eventId]);
+    $sessions = $statement->fetchAll();
+}
+
+// Messages sent back from the session pages
+$sessionMessage = '';
+$sessionMessageType = 'success';
+if (isset($_GET['session_saved'])) {
+    $sessionMessage = 'The session has been saved.';
+}
+if (isset($_GET['session_deleted'])) {
+    $sessionMessage = 'The session has been deleted.';
+}
+if (isset($_GET['session_not_deleted'])) {
+    $sessionMessage = 'That session could not be deleted because attendance has already been recorded for it.';
+    $sessionMessageType = 'warning';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -257,11 +283,68 @@ require __DIR__ . '/includes/header.php';
       </div>
     </div>
 
-    <!-- Sessions are added after the event is saved (Step 8) -->
-    <div class="card">
-      <div class="card-body text-muted">
-        <h2 class="h5">Sessions</h2>
-        Save the event first. You can then add its sessions here.
+    <!-- Sessions (CRUD 2). Shown once the event has been saved. -->
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h5 mb-0">Sessions</h2>
+          <?php if ($eventId > 0) { ?>
+            <a href="session-form.php?event_id=<?php echo e($eventId); ?>" class="btn btn-sm btn-primary">Add session</a>
+          <?php } ?>
+        </div>
+
+        <?php if ($eventId === 0) { ?>
+
+          <p class="text-muted mb-0">Save the event first. You can then add its sessions here.</p>
+
+        <?php } else { ?>
+
+          <?php if ($sessionMessage !== '') { ?>
+            <div class="alert alert-<?php echo $sessionMessageType; ?>"><?php echo e($sessionMessage); ?></div>
+          <?php } ?>
+
+          <?php if (count($sessions) === 0) { ?>
+            <p class="text-muted mb-0">No sessions yet. An event needs at least one session before it can be published.</p>
+          <?php } else { ?>
+            <table class="table align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Session</th>
+                  <th>Starts</th>
+                  <th>Ends</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($sessions as $sessionRow) { ?>
+                  <tr>
+                    <td><?php echo e($sessionRow['title']); ?></td>
+                    <td><?php echo e(format_datetime($sessionRow['start_time'])); ?></td>
+                    <td><?php echo e(format_datetime($sessionRow['end_time'])); ?></td>
+                    <td class="text-end">
+                      <a href="session-form.php?id=<?php echo e($sessionRow['session_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
+                      <form method="post" action="session-delete.php" class="d-inline"
+                            onsubmit="return confirm('Delete this session?');">
+                        <input type="hidden" name="session_id" value="<?php echo e($sessionRow['session_id']); ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                      </form>
+                    </td>
+                  </tr>
+                <?php } ?>
+              </tbody>
+            </table>
+          <?php } ?>
+
+          <!-- Publish (FR-06): only for a draft that has at least one session -->
+          <?php if ($event['status'] === 'draft' && count($sessions) > 0) { ?>
+            <form method="post" action="event-publish.php" class="mt-3"
+                  onsubmit="return confirm('Publish this event? Participants will be able to see it and register.');">
+              <input type="hidden" name="event_id" value="<?php echo e($eventId); ?>">
+              <button type="submit" class="btn btn-success">Publish event</button>
+            </form>
+          <?php } ?>
+
+        <?php } ?>
       </div>
     </div>
   </div>
