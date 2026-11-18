@@ -38,7 +38,7 @@ require __DIR__ . '/includes/header.php';
     <form method="get" action="verify.php" class="d-flex gap-2 mb-4">
       <input type="text" name="code" class="form-control text-uppercase" maxlength="20"
              placeholder="For example K7Q2M9XH4TPA" value="<?php echo e($code); ?>">
-      <button type="submit" class="btn btn-dark">Verify</button>
+      <button type="submit" class="btn btn-primary">Verify</button>
     </form>
 
     <?php if ($code !== '' && $certificate === false) { ?>

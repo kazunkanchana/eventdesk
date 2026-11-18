@@ -16,12 +16,28 @@ $user = current_user();   // null when nobody is logged in
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?php echo e($pageTitle); ?> | EventDesk</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+
+  <!-- Inter font from Google Fonts. If it does not load, style.css falls back to the system font. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+
+  <!-- Our own styles. They load after Bootstrap so they can change its colours. -->
+  <link href="assets/css/style.css" rel="stylesheet">
+
+  <!-- Tab icon. Without these lines the browser shows the XAMPP icon from the htdocs folder. -->
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 </head>
 <body class="bg-light">
 
-<nav class="navbar navbar-expand-lg bg-primary mb-4" data-bs-theme="dark">
+<nav class="navbar navbar-expand-lg site-nav mb-4" data-bs-theme="dark">
   <div class="container">
-    <a class="navbar-brand fw-semibold" href="index.php">EventDesk</a>
+    <a class="navbar-brand" href="index.php">
+      <img src="assets/img/favicon.svg" alt="">
+      EventDesk
+    </a>
 
     <!-- On small screens the links fold into this menu button -->
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
@@ -51,7 +67,7 @@ $user = current_user();   // null when nobody is logged in
       <ul class="navbar-nav">
         <?php if ($user !== null) { ?>
           <li class="nav-item">
-            <span class="navbar-text me-3">
+            <span class="navbar-text user-pill me-2">
               <?php echo e($user['name']); ?> (<?php echo e($user['role']); ?>)
             </span>
           </li>

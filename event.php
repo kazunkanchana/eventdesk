@@ -64,6 +64,9 @@ require __DIR__ . '/includes/header.php';
   <div class="col-lg-8">
     <h1 class="h3 mb-3"><?php echo e($event['title']); ?></h1>
 
+    <!-- Banner strip, drawn with CSS only (see .event-banner in style.css). A picture for each event is a planned improvement. -->
+    <div class="event-banner mb-3"></div>
+
     <?php if ($event['description'] !== null && $event['description'] !== '') { ?>
       <p class="text-muted"><?php echo nl2br(e($event['description'])); ?></p>
     <?php } ?>
@@ -73,7 +76,7 @@ require __DIR__ . '/includes/header.php';
       <p class="text-muted">Sessions will be announced soon.</p>
     <?php } else { ?>
       <div class="table-responsive">
-        <table class="table table-bordered bg-white align-middle">
+        <table class="table table-bordered align-middle">
           <thead class="table-light">
             <tr>
               <th style="width: 3rem;">#</th>
@@ -113,7 +116,7 @@ require __DIR__ . '/includes/header.php';
 
         <div class="progress mb-3" role="progressbar" aria-label="Places taken"
              aria-valuenow="<?php echo e($percentFull); ?>" aria-valuemin="0" aria-valuemax="100">
-          <div class="progress-bar bg-secondary" style="width: <?php echo e($percentFull); ?>%"></div>
+          <div class="progress-bar" style="width: <?php echo e($percentFull); ?>%"></div>
         </div>
 
         <div class="alert alert-warning small">

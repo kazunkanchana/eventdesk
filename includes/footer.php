@@ -1,6 +1,6 @@
 </main>
 
-<footer class="container text-center text-muted small py-4">
+<footer class="site-footer text-center mt-5 py-3">
   EventDesk, MIT4301 Independent Study
 </footer>
 

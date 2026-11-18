@@ -38,8 +38,11 @@ $pageTitle = 'Events';
 require __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <h1 class="h3 mb-0">Upcoming events</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Upcoming events</h1>
+    <p class="text-muted mb-0">Trainings and workshops that are open for registration.</p>
+  </div>
   <form method="get" action="index.php" class="d-flex gap-2" role="search">
     <input type="search" name="q" class="form-control" placeholder="Search title or venue"
            value="<?php echo e($search); ?>">
@@ -69,7 +72,7 @@ require __DIR__ . '/includes/header.php';
       }
       ?>
       <div class="col-md-6 col-lg-4">
-        <div class="card h-100 shadow-sm">
+        <div class="card h-100">
           <div class="card-body d-flex flex-column">
             <h2 class="h5 card-title"><?php echo e($event['title']); ?></h2>
             <p class="text-muted small mb-2"><?php echo e($event['venue']); ?></p>

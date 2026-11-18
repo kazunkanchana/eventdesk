@@ -81,7 +81,7 @@ require __DIR__ . '/includes/header.php';
   </h1>
   <div class="d-flex gap-2">
     <button type="button" class="btn btn-outline-secondary" disabled title="Built in the reports stage">Export CSV</button>
-    <button type="button" class="btn btn-dark" disabled title="Built in the certificates stage">Generate certificates</button>
+    <button type="button" class="btn btn-primary" disabled title="Built in the certificates stage">Generate certificates</button>
   </div>
 </div>
 

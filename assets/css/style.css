@@ -1,0 +1,163 @@
+/*
+  style.css: the EventDesk look, loaded after Bootstrap in header.php.
+
+  Bootstrap 5.3 keeps most of its colours in CSS variables (names that start with --bs-).
+  Because this file loads after Bootstrap, any variable we set here wins.
+  So we can change the whole colour scheme without editing every page.
+  Reference: https://getbootstrap.com/docs/5.3/customize/css-variables/
+*/
+
+/* 1. Our own colours, kept in one place so they are easy to change */
+:root {
+  --ed-green: #1e7a46;        /* main green: buttons, links, badges */
+  --ed-green-dark: #14532d;   /* menu bar and table header text */
+  --ed-green-hover: #17643a;  /* buttons when the mouse is over them */
+  --ed-green-light: #e8f5ec;  /* soft background tint */
+  --ed-page-bg: #f5f8f6;      /* page background, slightly green grey */
+
+  /* Tell Bootstrap to use our green wherever it uses "primary" */
+  --bs-primary: #1e7a46;
+  --bs-primary-rgb: 30, 122, 70;
+  --bs-primary-text-emphasis: #0f3d22;
+  --bs-primary-bg-subtle: #e8f5ec;
+  --bs-primary-border-subtle: #b7dcc4;
+  --bs-link-color: #1e7a46;
+  --bs-link-color-rgb: 30, 122, 70;
+  --bs-link-hover-color: #14532d;
+  --bs-link-hover-color-rgb: 20, 83, 45;
+
+  /* Font: Inter if it loaded from Google Fonts, otherwise the system font */
+  --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --bs-body-color: #1f2a24;
+  --bs-border-radius: 0.5rem;
+}
+
+body {
+  background-color: var(--ed-page-bg) !important;   /* overrides the bg-light class on <body> */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;   /* so the footer stays at the bottom on short pages */
+}
+
+main {
+  flex: 1;   /* main takes the spare height, pushing the footer down */
+}
+
+h1, h2, h3, .h1, .h2, .h3, .h4, .h5 {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* 2. Menu bar */
+.site-nav {
+  background-color: var(--ed-green-dark);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.site-nav .navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.site-nav .navbar-brand img {
+  width: 28px;
+  height: 28px;
+}
+
+.site-nav .nav-link {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.site-nav .nav-link:hover,
+.site-nav .nav-link:focus {
+  color: #ffffff;
+}
+
+.site-nav .user-pill {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  color: #ffffff;
+}
+
+/* 3. Buttons. Bootstrap sets button colours inside each button class, so we set them here too. */
+.btn-primary {
+  --bs-btn-bg: var(--ed-green);
+  --bs-btn-border-color: var(--ed-green);
+  --bs-btn-hover-bg: var(--ed-green-hover);
+  --bs-btn-hover-border-color: var(--ed-green-hover);
+  --bs-btn-active-bg: var(--ed-green-dark);
+  --bs-btn-active-border-color: var(--ed-green-dark);
+  --bs-btn-disabled-bg: var(--ed-green);
+  --bs-btn-disabled-border-color: var(--ed-green);
+  --bs-btn-focus-shadow-rgb: 30, 122, 70;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--ed-green);
+  --bs-btn-border-color: var(--ed-green);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--ed-green);
+  --bs-btn-hover-border-color: var(--ed-green);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--ed-green-dark);
+  --bs-btn-active-border-color: var(--ed-green-dark);
+  --bs-btn-disabled-color: var(--ed-green);
+  --bs-btn-disabled-border-color: var(--ed-green);
+  --bs-btn-focus-shadow-rgb: 30, 122, 70;
+}
+
+.btn {
+  font-weight: 500;
+}
+
+/* 4. Form fields: green outline when a field is selected */
+.form-control:focus,
+.form-select:focus {
+  border-color: #8cc7a3;
+  box-shadow: 0 0 0 0.25rem rgba(30, 122, 70, 0.2);
+}
+
+.form-check-input:checked {
+  background-color: var(--ed-green);
+  border-color: var(--ed-green);
+}
+
+/* 5. Cards and tables: no hard border, a soft shadow and rounder corners */
+.card {
+  border: 1px solid #e3ece6;
+  border-radius: 0.85rem;
+  box-shadow: 0 1px 3px rgba(20, 83, 45, 0.06), 0 4px 14px rgba(20, 83, 45, 0.05) !important;
+}
+
+.table {
+  --bs-table-bg: #ffffff;
+}
+
+.table thead th {
+  background-color: var(--ed-green-light);
+  color: var(--ed-green-dark);
+  font-weight: 600;
+}
+
+.progress {
+  --bs-progress-bar-bg: var(--ed-green);
+  height: 0.6rem;
+}
+
+/* 6. Banner strip on the event details page (event.php). A plain gradient, no picture. */
+.event-banner {
+  height: 120px;
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, var(--ed-green-dark), var(--ed-green));
+}
+
+/* 7. Footer */
+.site-footer {
+  background-color: #ffffff;
+  border-top: 1px solid #e3ece6;
+  color: #5b6b61;
+  font-size: 0.875rem;
+}
