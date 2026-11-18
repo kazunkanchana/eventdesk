@@ -1,0 +1,199 @@
+<?php
+// report.php: event report for the organiser (FR-21). The figures are read from the database,
+// so they show zero until participants register and check in. Export CSV and certificates come later.
+
+require_once __DIR__ . '/includes/init.php';
+require_role('organiser');
+
+$currentUser = current_user();
+$pdo = db();
+
+$eventId = 0;
+if (isset($_GET['event_id'])) {
+    $eventId = (int) $_GET['event_id'];
+}
+
+// The event, with its registration and certificate counts, only if it belongs to this organiser
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.status,
+                                   (SELECT COUNT(*) FROM registrations r
+                                     WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count,
+                                   (SELECT COUNT(*) FROM registrations r
+                                     WHERE r.event_id = e.event_id AND r.status = 'cancelled') AS cancelled_count,
+                                   (SELECT COUNT(*) FROM certificates c
+                                     JOIN registrations r ON r.registration_id = c.registration_id
+                                     WHERE r.event_id = e.event_id) AS certificate_count
+                            FROM events e
+                            WHERE e.event_id = :event_id AND e.organiser_id = :organiser_id");
+$statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+$event = $statement->fetch();
+
+if ($event === false) {
+    show_not_found('Event not found. Open the report from the My events page.');
+}
+
+// Attendance per session
+$statement = $pdo->prepare('SELECT s.title, s.start_time,
+                                   (SELECT COUNT(*) FROM attendance a WHERE a.session_id = s.session_id) AS checked_in
+                            FROM sessions s
+                            WHERE s.event_id = :event_id
+                            ORDER BY s.start_time');
+$statement->execute(['event_id' => $eventId]);
+$sessions = $statement->fetchAll();
+
+// Participants who are registered, with how many sessions they attended
+$statement = $pdo->prepare("SELECT u.full_name, u.email,
+                                   (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended,
+                                   (SELECT COUNT(*) FROM certificates c WHERE c.registration_id = r.registration_id) AS has_certificate
+                            FROM registrations r
+                            JOIN users u ON u.user_id = r.user_id
+                            WHERE r.event_id = :event_id AND r.status = 'registered'
+                            ORDER BY u.full_name");
+$statement->execute(['event_id' => $eventId]);
+$participants = $statement->fetchAll();
+
+// Overall attendance rate = check-ins / (registered people x sessions)
+$sessionCount = count($sessions);
+$totalCheckIns = 0;
+foreach ($sessions as $sessionRow) {
+    $totalCheckIns = $totalCheckIns + $sessionRow['checked_in'];
+}
+$attendanceRate = '-';
+if ($event['registered_count'] > 0 && $sessionCount > 0) {
+    $attendanceRate = round($totalCheckIns / ($event['registered_count'] * $sessionCount) * 100) . '%';
+}
+
+// Badge colour for the status
+$badgeClass = 'bg-secondary';
+if ($event['status'] === 'published') {
+    $badgeClass = 'bg-success';
+} elseif ($event['status'] === 'completed') {
+    $badgeClass = 'bg-dark';
+}
+
+$pageTitle = 'Report';
+require __DIR__ . '/includes/header.php';
+?>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <h1 class="h3 mb-0">
+    Report: <?php echo e($event['title']); ?>
+    <span class="badge <?php echo $badgeClass; ?> align-middle fs-6"><?php echo e(ucfirst($event['status'])); ?></span>
+  </h1>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary" disabled title="Built in the reports stage">Export CSV</button>
+    <button type="button" class="btn btn-dark" disabled title="Built in the certificates stage">Generate certificates</button>
+  </div>
+</div>
+
+<!-- Summary figures -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="text-muted small">Registered</div>
+      <div class="h3 mb-0"><?php echo e($event['registered_count']); ?></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="text-muted small">Cancelled</div>
+      <div class="h3 mb-0"><?php echo e($event['cancelled_count']); ?></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="text-muted small">Attendance rate</div>
+      <div class="h3 mb-0"><?php echo e($attendanceRate); ?></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="text-muted small">Certificates issued</div>
+      <div class="h3 mb-0"><?php echo e($event['certificate_count']); ?></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- Attendance per session -->
+<h2 class="h5">Attendance per session</h2>
+<?php if ($sessionCount === 0) { ?>
+  <p class="text-muted">This event has no sessions yet.</p>
+<?php } else { ?>
+  <div class="table-responsive mb-4">
+    <table class="table table-bordered bg-white align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Session</th>
+          <th>Date</th>
+          <th>Checked in</th>
+          <th>Rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php $number = 1; ?>
+        <?php foreach ($sessions as $sessionRow) { ?>
+          <?php
+          $rate = '-';
+          if ($event['registered_count'] > 0) {
+              $rate = round($sessionRow['checked_in'] / $event['registered_count'] * 100) . '%';
+          }
+          ?>
+          <tr>
+            <td><?php echo $number; ?>. <?php echo e($sessionRow['title']); ?></td>
+            <td><?php echo e(date('j M', strtotime($sessionRow['start_time']))); ?></td>
+            <td><?php echo e($sessionRow['checked_in']); ?> / <?php echo e($event['registered_count']); ?></td>
+            <td><?php echo e($rate); ?></td>
+          </tr>
+          <?php $number = $number + 1; ?>
+        <?php } ?>
+      </tbody>
+    </table>
+  </div>
+<?php } ?>
+
+<!-- Participants -->
+<h2 class="h5">Participants</h2>
+<?php if (count($participants) === 0) { ?>
+  <div class="alert alert-info small">
+    No participants have registered yet. The figures on this page fill in automatically once
+    registration and check-in are built.
+  </div>
+<?php } else { ?>
+  <div class="table-responsive">
+    <table class="table table-bordered bg-white align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Sessions attended</th>
+          <th>Attendance %</th>
+          <th>Certificate</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($participants as $person) { ?>
+          <?php
+          $percent = '-';
+          if ($sessionCount > 0) {
+              $percent = round($person['attended'] / $sessionCount * 100) . '%';
+          }
+          $certificate = 'Not issued';
+          if ($person['has_certificate'] > 0) {
+              $certificate = 'Issued';
+          }
+          ?>
+          <tr>
+            <td><?php echo e($person['full_name']); ?></td>
+            <td><?php echo e($person['email']); ?></td>
+            <td><?php echo e($person['attended']); ?> of <?php echo e($sessionCount); ?></td>
+            <td><?php echo e($percent); ?></td>
+            <td><?php echo e($certificate); ?></td>
+          </tr>
+        <?php } ?>
+      </tbody>
+    </table>
+  </div>
+<?php } ?>
+
+<a href="organiser-events.php" class="btn btn-link px-0 mt-3">&larr; Back to My events</a>
+
+<?php require __DIR__ . '/includes/footer.php'; ?>

@@ -1,8 +1,91 @@
 <?php
-require_once __DIR__ . '/includes/init.php';   // session, database connection, helpers
-$pageTitle = 'Events';                          // header.php puts this in the <title>
+// index.php: public list of published events (FR-07). Anyone can browse and search.
+
+require_once __DIR__ . '/includes/init.php';
+
+$pdo = db();
+
+// Optional search text from the address, for example index.php?q=workshop
+$search = '';
+if (isset($_GET['q']) && is_string($_GET['q'])) {
+    $search = trim($_GET['q']);
+}
+
+// Published events with their number of sessions, first session and registrations so far
+$sql = "SELECT e.event_id, e.title, e.venue, e.capacity, e.registration_deadline,
+               (SELECT COUNT(*) FROM sessions s WHERE s.event_id = e.event_id) AS session_count,
+               (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session,
+               (SELECT COUNT(*) FROM registrations r
+                 WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
+        FROM events e
+        WHERE e.status = 'published'";
+$params = [];
+
+// The search text goes in as a value of the prepared statement, never into the SQL itself
+if ($search !== '') {
+    $sql .= ' AND (e.title LIKE :search_title OR e.venue LIKE :search_venue)';
+    $params['search_title'] = '%' . $search . '%';
+    $params['search_venue'] = '%' . $search . '%';
+}
+
+$sql .= ' ORDER BY first_session';
+
+$statement = $pdo->prepare($sql);
+$statement->execute($params);
+$events = $statement->fetchAll();
+
+$pageTitle = 'Events';
 require __DIR__ . '/includes/header.php';
 ?>
-<h1 class="h3">Upcoming events</h1>
-<p class="text-muted">The list of published events will appear here in Step 9.</p>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Upcoming events</h1>
+  <form method="get" action="index.php" class="d-flex gap-2" role="search">
+    <input type="search" name="q" class="form-control" placeholder="Search title or venue"
+           value="<?php echo e($search); ?>">
+    <button type="submit" class="btn btn-outline-primary">Search</button>
+  </form>
+</div>
+
+<?php if (count($events) === 0) { ?>
+
+  <div class="alert alert-info">
+    <?php if ($search !== '') { ?>
+      No published events match "<?php echo e($search); ?>". <a href="index.php">Show all events</a>
+    <?php } else { ?>
+      There are no published events at the moment. Please check back later.
+    <?php } ?>
+  </div>
+
+<?php } else { ?>
+
+  <div class="row g-3">
+    <?php foreach ($events as $event) { ?>
+      <?php
+      // Places left = capacity minus people already registered
+      $placesLeft = $event['capacity'] - $event['registered_count'];
+      if ($placesLeft < 0) {
+          $placesLeft = 0;
+      }
+      ?>
+      <div class="col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm">
+          <div class="card-body d-flex flex-column">
+            <h2 class="h5 card-title"><?php echo e($event['title']); ?></h2>
+            <p class="text-muted small mb-2"><?php echo e($event['venue']); ?></p>
+            <ul class="list-unstyled small mb-3">
+              <li><strong>Starts:</strong> <?php echo e(format_datetime($event['first_session'])); ?></li>
+              <li><strong>Sessions:</strong> <?php echo e($event['session_count']); ?></li>
+              <li><strong>Register by:</strong> <?php echo e(format_datetime($event['registration_deadline'])); ?></li>
+              <li><strong>Places left:</strong> <?php echo e($placesLeft); ?> of <?php echo e($event['capacity']); ?></li>
+            </ul>
+            <a href="event.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-primary mt-auto">View details</a>
+          </div>
+        </div>
+      </div>
+    <?php } ?>
+  </div>
+
+<?php } ?>
+
 <?php require __DIR__ . '/includes/footer.php'; ?>
