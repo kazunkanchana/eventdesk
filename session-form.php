@@ -96,6 +96,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['end_time'] = 'The session must end after it starts.';
     }
 
+    // 2b. The new times must not overlap another session of this event
+    if (count($errors) === 0) {
+        $statement = $pdo->prepare('SELECT title
+                                    FROM sessions
+                                    WHERE event_id = :event_id
+                                      AND session_id <> :session_id
+                                      AND start_time < :new_end
+                                      AND end_time > :new_start
+                                    LIMIT 1');
+        $statement->execute([
+            'event_id' => $eventId,
+            'session_id' => $sessionId,
+            'new_start' => $startDate->format('Y-m-d H:i:s'),
+            'new_end' => $endDate->format('Y-m-d H:i:s'),
+        ]);
+        $clash = $statement->fetch();
+
+        if ($clash !== false) {
+            $errors['start_time'] = 'These times overlap the session "' . $clash['title'] . '".';
+        }
+    }
+
     // 3. No errors: save the session
     if (count($errors) === 0) {
 
