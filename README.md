@@ -8,6 +8,34 @@ EventDesk is a web application for registering people for events and recording t
 - MySQL 8.4 Community Server
 - Bootstrap 5
 
+## Setting it up on a new computer
+
+1. Install XAMPP (for Apache and PHP), MySQL 8.4 Community Server with MySQL Workbench, Composer and Git.
+2. Clone the repository into the XAMPP web folder:
+
+   ```
+   git clone https://github.com/kazunkanchana/eventdesk.git C:\xampp\htdocs\eventdesk
+   ```
+
+3. In the project folder, run `composer install` to rebuild the `vendor` folder.
+4. In MySQL Workbench, logged in as root, run the scripts in the `database` folder in this order:
+   - `01_create_database.sql`
+   - `02_create_app_user.sql`: copy `02_create_app_user.example.sql` to this name first and replace `CHANGE_ME` with a strong password
+   - `03_schema.sql`
+   - `04_seed.sql`: replace the `PASTE_..._HASH` placeholders with password hashes first (see below)
+5. Copy `config/config.example.php` to `config/config.php` and fill in the app account's password and the organiser code hash.
+6. Start Apache in the XAMPP Control Panel and open http://localhost/eventdesk.
+
+`config/config.php` and `database/02_create_app_user.sql` hold real passwords, so they are listed in `.gitignore` and are never committed.
+
+## Making a password hash
+
+```
+php -r "echo password_hash('your-password', PASSWORD_DEFAULT);"
+```
+
+Use this for the two seed users and for the organiser code.
+
 ## Status
 
-Early setup. Installation steps will be added as the project grows.
+Sign-up, login, role checks, events and sessions work. Registration, QR check-in, certificates and reports are the next stages.

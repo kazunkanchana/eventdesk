@@ -1,8 +1,11 @@
 # Libraries installed by Composer. Reinstall with: composer install
 /vendor/
 
-# gitignore the user account creation quarry
+# gitignore the user account creation query
 /database/02_create_app_user.sql
 
 # gitignore the database config file
 /config/config.php
+
+# Files saved here by the Claude desktop app, not part of the project
+/Claude outputs/
