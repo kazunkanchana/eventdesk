@@ -22,7 +22,7 @@ class HelpersTest extends TestCase {
         $this->assertSame('-',$result);
     }
 
-    public function testETrunHtmlTagsIntoSafeText (){
+    public function testETurnsHtmlTagsIntoSafeText(){
 
         $result = e('<script>alert(1)</script>');
         
