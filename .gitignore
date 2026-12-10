@@ -9,3 +9,6 @@
 
 # Files saved here by the Claude desktop app, not part of the project
 /Claude outputs/
+
+# Results PHPUnit saves between runs, not part of the project
+/.phpunit.result.cache
