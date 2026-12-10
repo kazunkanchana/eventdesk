@@ -21,5 +21,59 @@ class HelpersTest extends TestCase {
 
         $this->assertSame('-',$result);
     }
+
+    public function testETrunHtmlTagsIntoSafeText (){
+
+        $result = e('<script>alert(1)</script>');
+        
+        $this->assertSame('&lt;script&gt;alert(1)&lt;/script&gt;',$result);
+
+    }
+
+    public function testEMakesASingleQuoteSafe (){
+
+        $result = e("O'Brien");
+        
+        $this->assertSame('O&#039;Brien',$result);
+
+    }
+
+    public function testEGivesAnEmptyStringForNull (){
+
+        $result = e(null);
+        
+        $this->assertSame('',$result);
+
+    }
     
+    public function testParseDatetimeLocalReadsAValidDateAndTime(){
+        
+        $result = parse_datetime_local('2026-12-05T09:00');
+
+        $text = $result->format('Y-m-d H:i');
+
+        $this->assertSame('2026-12-05 09:00', $text);
+    }
+
+    public function testParseDatetimeLocalRefusesADateThatDoesNotExist() {
+        
+        $result = parse_datetime_local('2026-02-30T09:00');
+
+        $this->assertFalse($result);
+    }
+
+    public function testParseDatetimeLocalRefusesAnEmptyValue() {
+        
+        $result = parse_datetime_local('');
+
+        $this->assertFalse($result);
+    }
+
+    public function testParseDatetimeLocalRefusesTheWrongFormat() {
+        
+        $result = parse_datetime_local('05/12/2026 09:00');
+
+        $this->assertFalse($result);
+    }
+
 }
