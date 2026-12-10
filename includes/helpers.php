@@ -42,13 +42,23 @@ function post_value($name)
 }
 
 // format_datetime() turns a database date such as 2026-12-05 09:00:00 into 5 Dec 2026, 09:00.
-// It gives back a dash when there is no date (for example, an event with no sessions yet).
+// It gives back a dash when there is no date (for example, an event with no sessions yet),
+// and also when the value is not a date that PHP can read.
 function format_datetime($value)
 {
     if ($value === null || $value === '') {
         return '-';
     }
-    return date('j M Y, H:i', strtotime($value));
+
+    // Bug fix: strtotime() gives back false when it cannot read the text as a date.
+    // date() then treats false as 0 seconds, which is 1 Jan 1970 (05:30 in Sri Lanka),
+    // so a wrong value used to show as a real-looking date. Now it shows a dash instead.
+    $timestamp = strtotime($value);
+    if ($timestamp === false) {
+        return '-';
+    }
+
+    return date('j M Y, H:i', $timestamp);
 }
 
 // parse_datetime_local() turns the text from a datetime-local box (for example 2026-12-05T09:00)
