@@ -1,0 +1,58 @@
+<?php
+// register.php: saves a participant's registration for one event (FR-08, FR-09).
+// It only accepts the POST request sent by the Register button on event.php.
+
+require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/registration.php';
+require_role('participant');
+
+// Registering changes the database, so only a form post is accepted
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('index.php');
+}
+
+$currentUser = current_user();
+$eventId = (int) post_value('event_id');
+$pdo = db();
+
+// Load the event again from the database. The id came from the browser, so it is not trusted.
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.capacity, e.registration_deadline, e.status,
+                                   (SELECT COUNT(*) FROM registrations r
+                                     WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
+                            FROM events e
+                            WHERE e.event_id = :event_id");
+$statement->execute(['event_id' => $eventId]);
+$event = $statement->fetch();
+
+if ($event === false) {
+    show_not_found('Event not found.');
+}
+
+// Has this participant already registered for this event?
+$statement = $pdo->prepare("SELECT COUNT(*) FROM registrations
+                            WHERE event_id = :event_id AND user_id = :user_id AND status = 'registered'");
+$statement->execute(['event_id' => $eventId, 'user_id' => $currentUser['id']]);
+$alreadyRegistered = ((int) $statement->fetchColumn() > 0);
+
+// The four rules from Chapter 6: published, before the deadline, not registered yet, places left
+$problem = registration_problem($event, $alreadyRegistered, date('Y-m-d H:i:s'));
+
+if ($problem !== '') {
+    $pageTitle = 'Registration not possible';
+    require __DIR__ . '/includes/header.php';
+    echo '<div class="alert alert-warning">' . e($problem) . '</div>';
+    echo '<p><a href="event.php?id=' . e($eventId) . '">Back to the event</a></p>';
+    require __DIR__ . '/includes/footer.php';
+    exit;
+}
+
+
+// Every registration gets its own random token. Later it becomes the QR code.
+$token = bin2hex(random_bytes(32));
+
+$statement = $pdo->prepare('INSERT INTO registrations (event_id, user_id, qr_token)
+                            VALUES (:event_id, :user_id, :qr_token)');
+$statement->execute(['event_id' => $eventId, 'user_id' => $currentUser['id'], 'qr_token' => $token]);
+
+// Post/Redirect/Get: send the browser to another page, so a refresh does not post the form again
+redirect('my-registrations.php?registered=' . $eventId);
