@@ -1,6 +1,6 @@
 <?php
 // event.php: public details of one published event, with its sessions (FR-07).
-// Registration itself (FR-08) is built in the next stage, so the Register button is not active yet.
+// The Register button posts the event id to register.php (FR-08).
 
 require_once __DIR__ . '/includes/init.php';
 
@@ -139,9 +139,11 @@ require __DIR__ . '/includes/header.php';
         <?php } elseif ($currentUser['role'] !== 'participant') { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Only participants can register</button>
         <?php } else { ?>
-          <button type="button" class="btn btn-primary w-100" disabled>Register for this event</button>
-          <p class="small text-muted mt-2 mb-0">Online registration is being built in the next stage of the project.
-            You will then get a confirmation email with your QR code.</p>
+          <form method="post" action="register.php">
+            <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
+            <button type="submit" class="btn btn-primary w-100">Register for this event</button>
+          </form>
+          <p class="small text-muted mt-2 mb-0">You will get a confirmation email with your QR code.</p>
         <?php } ?>
       </div>
     </div>
