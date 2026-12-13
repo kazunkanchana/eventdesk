@@ -55,6 +55,21 @@ if ($deadline <= $now) {
 }
 
 $currentUser = current_user();
+
+// Is the logged-in participant already registered for this event?
+// If yes, we show "You are registered" and a link to their QR code instead of the Register button.
+$myRegistrationId = 0;
+if ($currentUser !== null && $currentUser['role'] === 'participant') {
+    $statement = $pdo->prepare("SELECT registration_id FROM registrations
+                                WHERE event_id = :event_id AND user_id = :user_id AND status = 'registered'");
+    $statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id']));
+    $found = $statement->fetch();
+
+    if ($found !== false) {
+        $myRegistrationId = (int) $found['registration_id'];
+    }
+}
+
 $pageTitle = $event['title'];
 require __DIR__ . '/includes/header.php';
 ?>
@@ -145,6 +160,9 @@ require __DIR__ . '/includes/header.php';
 
         <?php if ($event['status'] === 'completed') { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Event completed</button>
+        <?php } elseif ($myRegistrationId > 0) { ?>
+          <div class="alert alert-success mb-2">You are registered for this event.</div>
+          <a href="my-registrations.php?show=<?php echo e($myRegistrationId); ?>" class="btn btn-outline-primary w-100">View my QR code</a>
         <?php } elseif ($deadlinePassed) { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Registration closed</button>
         <?php } elseif ($placesLeft <= 0) { ?>
