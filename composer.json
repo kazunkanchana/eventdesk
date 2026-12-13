@@ -9,5 +9,8 @@
     ],
     "require-dev": {
         "phpunit/phpunit": "~11.5"
+    },
+    "require": {
+        "endroid/qr-code": "^6.0"
     }
 }
