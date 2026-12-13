@@ -20,7 +20,7 @@ $statement = $pdo->prepare("DELETE FROM events
                             WHERE event_id = :event_id
                               AND organiser_id = :organiser_id
                               AND status = 'draft'");
-$statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+$statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
 
 // rowCount() says how many rows were deleted: 1 if it worked, 0 if it was not allowed or not found
 if ($statement->rowCount() === 1) {

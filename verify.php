@@ -9,7 +9,8 @@ $pdo = db();
 // The code typed in the box (sent in the address with GET, for example verify.php?code=K7Q2M9XH4TPA)
 $code = '';
 if (isset($_GET['code']) && is_string($_GET['code'])) {
-    $code = strtoupper(trim($_GET['code']));
+    $code = trim($_GET['code']);     // remove spaces at the start and end
+    $code = strtoupper($code);       // codes are stored in capitals, so k7q2 matches K7Q2
 }
 
 $certificate = false;
@@ -22,8 +23,23 @@ if ($code !== '') {
                                 JOIN users u ON u.user_id = r.user_id
                                 JOIN events e ON e.event_id = r.event_id
                                 WHERE c.verification_code = :code');
-    $statement->execute(['code' => $code]);
-    $certificate = $statement->fetch();
+    $statement->execute(array('code' => $code));
+    $certificate = $statement->fetch();   // the row, or false if no certificate has this code
+}
+
+// Dates for the result box, worked out here so the HTML below stays simple
+$firstDay = '';
+$lastDay = '';
+$issuedDay = '';
+if ($certificate !== false) {
+    $timestamp = strtotime($certificate['first_session']);   // text date -> seconds since 1970
+    $firstDay = date('j M Y', $timestamp);                    // seconds -> 5 Dec 2026
+
+    $timestamp = strtotime($certificate['last_session']);
+    $lastDay = date('j M Y', $timestamp);
+
+    $timestamp = strtotime($certificate['issued_at']);
+    $issuedDay = date('j F Y', $timestamp);                   // F gives the full month name
 }
 
 $pageTitle = 'Verify a certificate';
@@ -57,13 +73,13 @@ require __DIR__ . '/includes/header.php';
               <tr>
                 <th>Event dates</th>
                 <td>
-                  <?php echo e(date('j M Y', strtotime($certificate['first_session']))); ?>
+                  <?php echo e($firstDay); ?>
                   to
-                  <?php echo e(date('j M Y', strtotime($certificate['last_session']))); ?>
+                  <?php echo e($lastDay); ?>
                 </td>
               </tr>
               <tr><th>Attendance</th><td><?php echo e($certificate['attendance_pct']); ?>%</td></tr>
-              <tr><th>Issued on</th><td><?php echo e(date('j F Y', strtotime($certificate['issued_at']))); ?></td></tr>
+              <tr><th>Issued on</th><td><?php echo e($issuedDay); ?></td></tr>
             </tbody>
           </table>
         </div>

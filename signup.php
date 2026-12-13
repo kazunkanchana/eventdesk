@@ -13,15 +13,17 @@ if (current_user() !== null) {
 $fullName = '';
 $email = '';
 $role = 'participant';
-$errors = [];   // one message per field, for example $errors['email']
+$errors = array();   // one message per field, for example $errors['email']
 
 // Everything inside this if only runs when the form has been submitted
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 1. Read what was typed. trim() removes spaces at the start and end.
     //    Passwords are not trimmed, because a space can be part of a password.
-    $fullName = trim(post_value('full_name'));
-    $email = trim(post_value('email'));
+    $fullName = post_value('full_name');
+    $fullName = trim($fullName);
+    $email = post_value('email');
+    $email = trim($email);
     $password = post_value('password');
     $confirmPassword = post_value('confirm_password');
     $role = post_value('role');
@@ -62,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($organiserCode === '') {
             $errors['organiser_code'] = 'Please enter the organiser code from the event host.';
-        } elseif (!password_verify($organiserCode, $config['organiser_code_hash'])) {
+        } elseif (password_verify($organiserCode, $config['organiser_code_hash']) === false) {
             $errors['organiser_code'] = 'The organiser code is not correct.';
         }
     }
@@ -77,12 +79,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             $statement = $pdo->prepare($sql);
-            $statement->execute([
+            $statement->execute(array(
                 'full_name' => $fullName,
                 'email' => $email,
                 'password_hash' => $passwordHash,
                 'role' => $role,
-            ]);
+            ));
 
             // Saved: send the user to the login page
             redirect('login.php?signed_up=1');

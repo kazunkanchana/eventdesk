@@ -8,11 +8,11 @@ require_role('participant');   // only participants may open this page
 $currentUser = current_user();
 
 // Sample rows that match the wireframe. They will come from the registrations table later.
-$sampleRows = [
-    ['event' => 'Good Agricultural Practices Workshop', 'dates' => '5 to 6 Dec', 'status' => 'Registered', 'attended' => '0 of 3', 'action' => 'Show QR | Cancel'],
-    ['event' => 'Data Collection with KoboToolbox', 'dates' => '2 Oct', 'status' => 'Completed', 'attended' => '2 of 2', 'action' => 'Download certificate'],
-    ['event' => 'Research Methods Seminar', 'dates' => '20 Sep', 'status' => 'Cancelled', 'attended' => '-', 'action' => '-'],
-];
+$sampleRows = array(
+    array('event' => 'Good Agricultural Practices Workshop', 'dates' => '5 to 6 Dec', 'status' => 'Registered', 'attended' => '0 of 3', 'action' => 'Show QR | Cancel'),
+    array('event' => 'Data Collection with KoboToolbox', 'dates' => '2 Oct', 'status' => 'Completed', 'attended' => '2 of 2', 'action' => 'Download certificate'),
+    array('event' => 'Research Methods Seminar', 'dates' => '20 Sep', 'status' => 'Cancelled', 'attended' => '-', 'action' => '-'),
+);
 
 $pageTitle = 'My registrations';
 require __DIR__ . '/includes/header.php';

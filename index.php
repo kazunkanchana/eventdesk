@@ -8,7 +8,7 @@ $pdo = db();
 // Optional search text from the address, for example index.php?q=workshop
 $search = '';
 if (isset($_GET['q']) && is_string($_GET['q'])) {
-    $search = trim($_GET['q']);
+    $search = trim($_GET['q']);   // remove spaces at the start and end
 }
 
 // Published events with their number of sessions, first session and registrations so far
@@ -19,16 +19,19 @@ $sql = "SELECT e.event_id, e.title, e.venue, e.capacity, e.registration_deadline
                  WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
         FROM events e
         WHERE e.status = 'published'";
-$params = [];
+$params = array();
 
 // The search text goes in as a value of the prepared statement, never into the SQL itself
 if ($search !== '') {
-    $sql .= ' AND (e.title LIKE :search_title OR e.venue LIKE :search_venue)';
+    // Add the search condition to the end of the SQL text (the . joins two pieces of text)
+    $sql = $sql . ' AND (e.title LIKE :search_title OR e.venue LIKE :search_venue)';
+    // % means "any characters", so the search text can appear anywhere in the title or venue
     $params['search_title'] = '%' . $search . '%';
     $params['search_venue'] = '%' . $search . '%';
 }
 
-$sql .= ' ORDER BY first_session';
+// Soonest event first
+$sql = $sql . ' ORDER BY first_session';
 
 $statement = $pdo->prepare($sql);
 $statement->execute($params);

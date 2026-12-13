@@ -23,8 +23,11 @@ function registration_problem($event, $alreadyRegistered, $now)
         return 'You are already registered for this event.';
     }
 
-    // Rule 4: no places left
-    if ((int) $event['registered_count'] >= (int) $event['capacity']) {
+    // Rule 4: no places left.
+    // PDO gives numbers back as text, so (int) turns them into whole numbers before comparing.
+    $registeredCount = (int) $event['registered_count'];
+    $capacity = (int) $event['capacity'];
+    if ($registeredCount >= $capacity) {
         return 'This event is full.';
     }
 

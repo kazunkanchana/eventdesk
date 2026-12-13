@@ -25,7 +25,10 @@ if (isset($_GET['need_login'])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $email = trim(post_value('email'));
+    // Read the form. post_value() reads one field; trim() removes spaces at the start and end.
+    // The password is not trimmed, because a space can be part of a password.
+    $email = post_value('email');
+    $email = trim($email);
     $password = post_value('password');
 
     if ($email === '' || $password === '') {
@@ -36,19 +39,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role
                                     FROM users
                                     WHERE email = :email');
-        $statement->execute(['email' => $email]);
+        $statement->execute(array('email' => $email));
         $account = $statement->fetch();   // the row as an array, or false if no account has this email
 
-        if ($account !== false && password_verify($password, $account['password_hash'])) {
+        // Check the password only if an account was found.
+        // password_verify() compares the typed password with the saved hash.
+        $passwordIsCorrect = false;
+        if ($account !== false) {
+            $passwordIsCorrect = password_verify($password, $account['password_hash']);
+        }
+
+        if ($passwordIsCorrect === true) {
 
             // Correct: give the visitor a brand new session ID, then remember who they are
             session_regenerate_id(true);
 
-            $_SESSION['user'] = [
+            $_SESSION['user'] = array(
                 'id' => $account['user_id'],
                 'name' => $account['full_name'],
                 'role' => $account['role'],
-            ];
+            );
 
             // Send each role to its own starting page
             if ($account['role'] === 'organiser') {

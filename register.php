@@ -21,7 +21,7 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title, e.capacity, e.registrati
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
                             WHERE e.event_id = :event_id");
-$statement->execute(['event_id' => $eventId]);
+$statement->execute(array('event_id' => $eventId));
 $event = $statement->fetch();
 
 if ($event === false) {
@@ -31,11 +31,18 @@ if ($event === false) {
 // Has this participant already registered for this event?
 $statement = $pdo->prepare("SELECT COUNT(*) FROM registrations
                             WHERE event_id = :event_id AND user_id = :user_id AND status = 'registered'");
-$statement->execute(['event_id' => $eventId, 'user_id' => $currentUser['id']]);
-$alreadyRegistered = ((int) $statement->fetchColumn() > 0);
+$statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id']));
+$count = $statement->fetchColumn();   // the single number the query gave back, as text ('0' or '1')
+$count = (int) $count;                // turn the text into a whole number
+
+$alreadyRegistered = false;
+if ($count > 0) {
+    $alreadyRegistered = true;
+}
 
 // The four rules from Chapter 6: published, before the deadline, not registered yet, places left
-$problem = registration_problem($event, $alreadyRegistered, date('Y-m-d H:i:s'));
+$now = date('Y-m-d H:i:s');   // the current time as text, in Sri Lankan time (set in init.php)
+$problem = registration_problem($event, $alreadyRegistered, $now);
 
 if ($problem !== '') {
     $pageTitle = 'Registration not possible';
@@ -46,13 +53,13 @@ if ($problem !== '') {
     exit;
 }
 
-
 // Every registration gets its own random token. Later it becomes the QR code.
-$token = bin2hex(random_bytes(32));
+$randomBytes = random_bytes(32);    // 32 random bytes from a secure source
+$token = bin2hex($randomBytes);     // each byte becomes 2 characters (0-9, a-f), so 64 in total
 
 $statement = $pdo->prepare('INSERT INTO registrations (event_id, user_id, qr_token)
                             VALUES (:event_id, :user_id, :qr_token)');
-$statement->execute(['event_id' => $eventId, 'user_id' => $currentUser['id'], 'qr_token' => $token]);
+$statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id'], 'qr_token' => $token));
 
 // Post/Redirect/Get: send the browser to another page, so a refresh does not post the form again
 redirect('my-registrations.php?registered=' . $eventId);

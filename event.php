@@ -18,7 +18,7 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title, e.description, e.venue, 
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
                             WHERE e.event_id = :event_id AND e.status IN ('published', 'completed')");
-$statement->execute(['event_id' => $eventId]);
+$statement->execute(array('event_id' => $eventId));
 $event = $statement->fetch();
 
 if ($event === false) {
@@ -29,7 +29,7 @@ $statement = $pdo->prepare('SELECT title, start_time, end_time
                             FROM sessions
                             WHERE event_id = :event_id
                             ORDER BY start_time');
-$statement->execute(['event_id' => $eventId]);
+$statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
 // Places left and how full the event is (for the progress bar)
@@ -37,14 +37,22 @@ $placesLeft = $event['capacity'] - $event['registered_count'];
 if ($placesLeft < 0) {
     $placesLeft = 0;
 }
-$percentFull = round($event['registered_count'] / $event['capacity'] * 100);
+$percentFull = $event['registered_count'] / $event['capacity'] * 100;
+$percentFull = round($percentFull);   // a whole number for the progress bar
 
 // The certificate rule in plain words: how many sessions the percentage means for this event
 $sessionCount = count($sessions);
-$sessionsNeeded = (int) ceil($sessionCount * $event['min_attendance_pct'] / 100);
+// ceil() rounds up, because a part of a session cannot be attended: 75% of 3 sessions is 2.25, so 3 are needed
+$sessionsNeeded = ceil($sessionCount * $event['min_attendance_pct'] / 100);
+$sessionsNeeded = (int) $sessionsNeeded;   // ceil() gives 3.0, (int) makes it 3
 
 // Registration is closed once the deadline has passed
-$deadlinePassed = (new DateTime($event['registration_deadline']) <= new DateTime());
+$deadline = new DateTime($event['registration_deadline']);
+$now = new DateTime();   // the current date and time
+$deadlinePassed = false;
+if ($deadline <= $now) {
+    $deadlinePassed = true;
+}
 
 $currentUser = current_user();
 $pageTitle = $event['title'];
@@ -88,14 +96,22 @@ require __DIR__ . '/includes/header.php';
           <tbody>
             <?php $number = 1; ?>
             <?php foreach ($sessions as $sessionRow) { ?>
+              <?php
+              // Turn the database dates into a day (5 Dec 2026) and clock times (09:00)
+              $startTimestamp = strtotime($sessionRow['start_time']);
+              $endTimestamp = strtotime($sessionRow['end_time']);
+              $sessionDay = date('j M Y', $startTimestamp);
+              $startClock = date('H:i', $startTimestamp);
+              $endClock = date('H:i', $endTimestamp);
+              ?>
               <tr>
                 <td><?php echo $number; ?></td>
                 <td><?php echo e($sessionRow['title']); ?></td>
-                <td><?php echo e(date('j M Y', strtotime($sessionRow['start_time']))); ?></td>
+                <td><?php echo e($sessionDay); ?></td>
                 <td>
-                  <?php echo e(date('H:i', strtotime($sessionRow['start_time']))); ?>
+                  <?php echo e($startClock); ?>
                   to
-                  <?php echo e(date('H:i', strtotime($sessionRow['end_time']))); ?>
+                  <?php echo e($endClock); ?>
                 </td>
               </tr>
               <?php $number = $number + 1; ?>

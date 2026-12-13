@@ -65,10 +65,20 @@ function format_datetime($value)
 // into a DateTime. It gives back false if the text is not a real date and time.
 function parse_datetime_local($value)
 {
+    // createFromFormat() reads the text using the pattern we give it.
+    // It gives back false if the text does not fit the pattern at all.
     $date = DateTime::createFromFormat('Y-m-d\TH:i', $value);
-    if ($date === false || $date->format('Y-m-d\TH:i') !== $value) {
+    if ($date === false) {
         return false;
     }
+
+    // Round-trip check: PHP quietly moves an impossible date such as 30 February to 2 March.
+    // Writing the date back as text and comparing it with what was typed catches that.
+    $dateAsText = $date->format('Y-m-d\TH:i');
+    if ($dateAsText !== $value) {
+        return false;
+    }
+
     return $date;
 }
 

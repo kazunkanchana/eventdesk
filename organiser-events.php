@@ -42,7 +42,7 @@ $sql = 'SELECT e.event_id, e.title, e.venue, e.capacity, e.status,
         GROUP BY e.event_id
         ORDER BY e.created_at DESC';
 $statement = $pdo->prepare($sql);
-$statement->execute(['organiser_id' => $currentUser['id']]);
+$statement->execute(array('organiser_id' => $currentUser['id']));
 $events = $statement->fetchAll();   // every row, as a list of arrays
 
 $pageTitle = 'My events';
