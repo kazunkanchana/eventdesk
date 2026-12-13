@@ -11,6 +11,7 @@
         "phpunit/phpunit": "~11.5"
     },
     "require": {
-        "endroid/qr-code": "^6.0"
+        "endroid/qr-code": "^6.0",
+        "phpmailer/phpmailer": "^7.5"
     }
 }
