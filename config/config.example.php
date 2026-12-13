@@ -13,13 +13,13 @@ return array(
     ),
     'organiser_code_hash' => 'CHANGE_ME (make one with password_hash)',
 
-        'mail' => array(
+    'mail' => array(
         'host'       => 'sandbox.smtp.mailtrap.io',
         'port'       => 2525,
         'username'   => 'PASTE_YOUR_MAILTRAP_USERNAME',
         'password'   => 'PASTE_YOUR_MAILTRAP_PASSWORD',
         'from_email' => 'noreply@eventdesk.test',
         'from_name'  => 'EventDesk',
+        'site_url'   => 'http://localhost/eventdesk',
     ),
-    
-    );
+);

@@ -56,10 +56,15 @@ if ($selected !== null) {
     $qrImage = $result->getDataUri();
 }
 
-// register.php sends people here with ?registered=8 after a successful registration
+// register.php sends people here with ?registered=8, and adds &email_failed=1 if the email could not be sent
 $message = '';
+$messageType = 'success';
 if (isset($_GET['registered'])) {
-    $message = 'You are registered. Show this QR code at the desk for every session.';
+    $message = 'You are registered. A confirmation email with your QR code has been sent.';
+}
+if (isset($_GET['email_failed'])) {
+    $message = 'You are registered, but the confirmation email could not be sent. Your QR code is below.';
+    $messageType = 'warning';
 }
 
 $pageTitle = 'My registrations';
@@ -67,7 +72,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <?php if ($message !== '') { ?>
-  <div class="alert alert-success"><?php echo e($message); ?></div>
+  <div class="alert alert-<?php echo $messageType; ?>"><?php echo e($message); ?></div>
 <?php } ?>
 
 <h1 class="h3 mb-3">My registrations</h1>

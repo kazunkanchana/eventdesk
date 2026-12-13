@@ -4,6 +4,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/registration.php';
+require_once __DIR__ . '/includes/mailer.php';
 require_role('participant');
 
 // Registering changes the database, so only a form post is accepted
@@ -61,5 +62,15 @@ $statement = $pdo->prepare('INSERT INTO registrations (event_id, user_id, qr_tok
                             VALUES (:event_id, :user_id, :qr_token)');
 $statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id'], 'qr_token' => $token));
 
+// The id MySQL gave the new registration row
+$registrationId = $pdo->lastInsertId();
+$registrationId = (int) $registrationId;
+
+// Send the confirmation email with the QR code (FR-11). A failed email does not undo the registration.
+$emailSent = send_confirmation_email($pdo, $registrationId);
+
 // Post/Redirect/Get: send the browser to another page, so a refresh does not post the form again
-redirect('my-registrations.php?registered=' . $eventId);
+if ($emailSent === true) {
+    redirect('my-registrations.php?registered=' . $eventId);
+}
+redirect('my-registrations.php?registered=' . $eventId . '&email_failed=1');
