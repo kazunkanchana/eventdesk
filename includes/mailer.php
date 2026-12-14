@@ -96,3 +96,83 @@ function send_confirmation_email($pdo, $registrationId)
     }
     return false;
 }
+
+// send_verification_email() makes a new random code for one account, saves it with the time,
+// and emails a link that confirms the address. It gives back true if the email was sent.
+
+
+// send_verification_email() makes a new random code for one account, saves it with the time,
+// and emails a link that confirms the address. It gives back true if the email was sent.
+function send_verification_email($pdo, $userId)
+{
+    // 1. A new random code for the link, made the same way as the QR token
+    $randomBytes = random_bytes(32);
+    $token = bin2hex($randomBytes);
+
+    // 2. Save the code and the time it was sent in this user's row
+    $statement = $pdo->prepare('UPDATE users
+                                SET verification_token = :token, verification_sent_at = NOW()
+                                WHERE user_id = :user_id');
+    $statement->execute(array('token' => $token, 'user_id' => $userId));
+
+    // 3. Who to send it to
+    $statement = $pdo->prepare('SELECT full_name, email FROM users WHERE user_id = :user_id');
+    $statement->execute(array('user_id' => $userId));
+    $user = $statement->fetch();
+
+    if ($user === false) {
+        return false;
+    }
+
+     // 4. The settings, and the link the person will click
+    $config = require __DIR__ . '/../config/config.php';
+    $settings = $config['mail'];
+    $link = $settings['site_url'] . '/verify-email.php?token=' . $token;
+
+    // 5. The message, once as HTML and once as plain text
+    $html = '<p>Dear ' . e($user['full_name']) . ',</p>';
+    $html = $html . '<p>Please confirm your email address to activate your EventDesk account.</p>';
+    $html = $html . '<p><a href="' . e($link) . '">Confirm my email address</a></p>';
+    $html = $html . '<p>The link works for 24 hours. If you did not sign up for EventDesk, you can ignore this email.</p>';
+    $html = $html . '<p>EventDesk</p>';
+
+    $text = 'Dear ' . $user['full_name'] . ",\n\n";
+    $text = $text . "Please confirm your email address to activate your EventDesk account:\n";
+    $text = $text . $link . "\n\n";
+    $text = $text . "The link works for 24 hours. If you did not sign up for EventDesk, you can ignore this email.\n";
+
+    // 6. Try to send it, with the same settings as the confirmation email
+    $status = 'sent';
+    try {
+        $mail = new PHPMailer(true);
+        $mail->isSMTP();
+        $mail->Host = $settings['host'];
+        $mail->Port = $settings['port'];
+        $mail->SMTPAuth = true;
+        $mail->Username = $settings['username'];
+        $mail->Password = $settings['password'];
+        $mail->CharSet = 'UTF-8';
+
+        $mail->setFrom($settings['from_email'], $settings['from_name']);
+        $mail->addAddress($user['email'], $user['full_name']);
+
+        $mail->isHTML(true);
+        $mail->Subject = 'Confirm your email address for EventDesk';
+        $mail->Body = $html;
+        $mail->AltBody = $text;
+
+        $mail->send();
+    } catch (Exception $exception) {
+        $status = 'failed';
+    }
+
+    // 7. Record the email in email_log. A verification email is not about a registration, so that column is NULL.
+    $statement = $pdo->prepare("INSERT INTO email_log (user_id, registration_id, email_type, status)
+                                VALUES (:user_id, NULL, 'verification', :status)");
+    $statement->execute(array('user_id' => $userId, 'status' => $status));
+
+    if ($status === 'sent') {
+        return true;
+    }
+    return false;
+}

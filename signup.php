@@ -3,6 +3,7 @@
 // Participants sign up freely. Organisers must also enter the organiser code from the event host.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/mailer.php';
 
 // Someone who is already logged in does not need a new account
 if (current_user() !== null) {
@@ -86,8 +87,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'role' => $role,
             ));
 
-            // Saved: send the user to the login page
-            redirect('login.php?signed_up=1');
+            // The id MySQL gave the new account
+            $userId = $pdo->lastInsertId();
+            $userId = (int) $userId;
+
+            // Email a link that confirms the address. Until it is used, the account cannot log in.
+            $emailSent = send_verification_email($pdo, $userId);
+            if ($emailSent === true) {
+                redirect('login.php?check_email=1');
+            }
+            redirect('login.php?check_email=1&email_failed=1');
+
 
         } catch (PDOException $exception) {
             // SQLSTATE 23000 means a database rule was broken.

@@ -22,6 +22,12 @@ if (isset($_GET['logged_out'])) {
 if (isset($_GET['need_login'])) {
     $message = 'Please log in to open that page.';
 }
+if (isset($_GET['check_email'])) {
+    $message = 'Your account has been created. We have sent a link to your email address. Please click it to confirm your address, then log in.';
+}
+if (isset($_GET['email_failed'])) {
+    $message = 'Your account has been created, but the confirmation email could not be sent. You can ask for a new link below the login form.';
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
