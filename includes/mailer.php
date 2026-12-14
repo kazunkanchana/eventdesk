@@ -124,7 +124,7 @@ function send_verification_email($pdo, $userId)
         return false;
     }
 
-     // 4. The settings, and the link the person will click
+    // 4. The settings, and the link the person will click
     $config = require __DIR__ . '/../config/config.php';
     $settings = $config['mail'];
     $link = $settings['site_url'] . '/verify-email.php?token=' . $token;
