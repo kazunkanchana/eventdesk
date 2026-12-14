@@ -4,6 +4,11 @@
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/mailer.php';
 
+// Someone who is logged in has already confirmed their address, so this page is not for them
+if (current_user() !== null) {
+    redirect('index.php');
+}
+
 $email = '';
 $error = '';
 $sent = false;   // true once the form has been handled, so the page shows the message instead of the form
@@ -18,7 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Look for an account with this address that is still waiting to be confirmed
         $pdo = db();
         $statement = $pdo->prepare('SELECT user_id FROM users
-                                    WHERE email = :email AND email_verified_at IS NULL');
+                                    WHERE email = :email AND email_verified_at IS NULL
+                                    AND verification_sent_at < NOW() - INTERVAL 5 MINUTE');
         $statement->execute(array('email' => $email));
         $account = $statement->fetch();
 
