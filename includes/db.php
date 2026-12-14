@@ -16,10 +16,10 @@ function db()
          . ';charset=utf8mb4';
 
     // Options for the connection
-    $options = [
+    $options = array(
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,        // stop with an error (exception) if a query fails
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,   // give rows as arrays with column names as keys
-    ];
+    );
 
     // Connect, then hand the connection back to the page that called db()
     $pdo = new PDO($dsn, $settings['user'], $settings['password'], $options);

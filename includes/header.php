@@ -2,7 +2,7 @@
 // header.php: the top of every page (HTML head and menu bar).
 // The page sets $pageTitle before including this file.
 
-if (!isset($pageTitle)) {
+if (isset($pageTitle) === false) {
     $pageTitle = 'EventDesk';   // default title if the page did not set one
 }
 

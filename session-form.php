@@ -23,7 +23,7 @@ if (isset($_GET['event_id'])) {
 $title = '';
 $startTime = '';   // datetime-local format, for example 2026-12-05T09:00
 $endTime = '';
-$errors = [];
+$errors = array();
 
 if ($sessionId > 0) {
     // Edit: load the session, but only if its event belongs to this organiser
@@ -31,7 +31,7 @@ if ($sessionId > 0) {
                                 FROM sessions s
                                 JOIN events e ON e.event_id = s.event_id
                                 WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
-    $statement->execute(['session_id' => $sessionId, 'organiser_id' => $currentUser['id']]);
+    $statement->execute(array('session_id' => $sessionId, 'organiser_id' => $currentUser['id']));
     $existing = $statement->fetch();
 
     if ($existing === false) {
@@ -44,8 +44,13 @@ if ($sessionId > 0) {
     // On the first visit, fill the form with the saved values
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         $title = $existing['title'];
-        $startTime = date('Y-m-d\TH:i', strtotime($existing['start_time']));
-        $endTime = date('Y-m-d\TH:i', strtotime($existing['end_time']));
+        // strtotime() turns the database text into seconds since 1970,
+        // then date() writes those seconds in the datetime-local format (2026-12-05T09:00)
+        $timestamp = strtotime($existing['start_time']);
+        $startTime = date('Y-m-d\TH:i', $timestamp);
+
+        $timestamp = strtotime($existing['end_time']);
+        $endTime = date('Y-m-d\TH:i', $timestamp);
     }
 }
 
@@ -53,7 +58,7 @@ if ($sessionId > 0) {
 $statement = $pdo->prepare('SELECT event_id, title, registration_deadline
                             FROM events
                             WHERE event_id = :event_id AND organiser_id = :organiser_id');
-$statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+$statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
 $event = $statement->fetch();
 
 if ($event === false) {
@@ -62,10 +67,13 @@ if ($event === false) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // 1. Read the form
-    $title = trim(post_value('title'));
-    $startTime = trim(post_value('start_time'));
-    $endTime = trim(post_value('end_time'));
+    // 1. Read the form. post_value() reads one field; trim() removes spaces at the start and end.
+    $title = post_value('title');
+    $title = trim($title);
+    $startTime = post_value('start_time');
+    $startTime = trim($startTime);
+    $endTime = post_value('end_time');
+    $endTime = trim($endTime);
 
     // 2. Check every field (FR-05)
     if ($title === '') {
@@ -82,8 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($startDate === false) {
         $errors['start_time'] = 'Please choose a valid date and time.';
     } elseif ($startDate <= $deadlineDate) {
-        $errors['start_time'] = 'The session must start after registration closes ('
-                              . format_datetime($event['registration_deadline']) . ').';
+        $closesAt = format_datetime($event['registration_deadline']);
+        $errors['start_time'] = 'The session must start after registration closes (' . $closesAt . ').';
     }
 
     $endDate = parse_datetime_local($endTime);
@@ -92,12 +100,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['end_time'] = 'Please choose when the session ends.';
     } elseif ($endDate === false) {
         $errors['end_time'] = 'Please choose a valid date and time.';
-    } elseif ($startDate !== false && $endDate <= $startDate) {
+    } elseif ($startDate !== false && $endDate <= $startDate) {   // compare only when the start time was valid
         $errors['end_time'] = 'The session must end after it starts.';
     }
 
     // 2b. The new times must not overlap another session of this event
     if (count($errors) === 0) {
+
+        // The database stores dates as 2026-12-05 09:00:00
+        $startText = $startDate->format('Y-m-d H:i:s');
+        $endText = $endDate->format('Y-m-d H:i:s');
+
+        // Two sessions overlap when one starts before the other ends AND ends after the other starts.
+        // session_id <> :session_id leaves out the session being edited (0 when adding a new one).
         $statement = $pdo->prepare('SELECT title
                                     FROM sessions
                                     WHERE event_id = :event_id
@@ -105,12 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                       AND start_time < :new_end
                                       AND end_time > :new_start
                                     LIMIT 1');
-        $statement->execute([
+        $statement->execute(array(
             'event_id' => $eventId,
             'session_id' => $sessionId,
-            'new_start' => $startDate->format('Y-m-d H:i:s'),
-            'new_end' => $endDate->format('Y-m-d H:i:s'),
-        ]);
+            'new_start' => $startText,
+            'new_end' => $endText,
+        ));
         $clash = $statement->fetch();
 
         if ($clash !== false) {
@@ -126,23 +141,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $statement = $pdo->prepare('UPDATE sessions
                                         SET title = :title, start_time = :start_time, end_time = :end_time
                                         WHERE session_id = :session_id AND event_id = :event_id');
-            $statement->execute([
+            $statement->execute(array(
                 'title' => $title,
-                'start_time' => $startDate->format('Y-m-d H:i:s'),
-                'end_time' => $endDate->format('Y-m-d H:i:s'),
+                'start_time' => $startText,
+                'end_time' => $endText,
                 'session_id' => $sessionId,
                 'event_id' => $eventId,
-            ]);
+            ));
         } else {
             // Add a new session to this event
             $statement = $pdo->prepare('INSERT INTO sessions (event_id, title, start_time, end_time)
                                         VALUES (:event_id, :title, :start_time, :end_time)');
-            $statement->execute([
+            $statement->execute(array(
                 'event_id' => $eventId,
                 'title' => $title,
-                'start_time' => $startDate->format('Y-m-d H:i:s'),
-                'end_time' => $endDate->format('Y-m-d H:i:s'),
-            ]);
+                'start_time' => $startText,
+                'end_time' => $endText,
+            ));
         }
 
         // Back to the event editor, where the Sessions list shows the change

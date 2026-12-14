@@ -24,7 +24,7 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title, e.status,
                                      WHERE r.event_id = e.event_id) AS certificate_count
                             FROM events e
                             WHERE e.event_id = :event_id AND e.organiser_id = :organiser_id");
-$statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+$statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
 $event = $statement->fetch();
 
 if ($event === false) {
@@ -37,7 +37,7 @@ $statement = $pdo->prepare('SELECT s.title, s.start_time,
                             FROM sessions s
                             WHERE s.event_id = :event_id
                             ORDER BY s.start_time');
-$statement->execute(['event_id' => $eventId]);
+$statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
 // Participants who are registered, with how many sessions they attended
@@ -48,7 +48,7 @@ $statement = $pdo->prepare("SELECT u.full_name, u.email,
                             JOIN users u ON u.user_id = r.user_id
                             WHERE r.event_id = :event_id AND r.status = 'registered'
                             ORDER BY u.full_name");
-$statement->execute(['event_id' => $eventId]);
+$statement->execute(array('event_id' => $eventId));
 $participants = $statement->fetchAll();
 
 // Overall attendance rate = check-ins / (registered people x sessions)
@@ -58,8 +58,11 @@ foreach ($sessions as $sessionRow) {
     $totalCheckIns = $totalCheckIns + $sessionRow['checked_in'];
 }
 $attendanceRate = '-';
-if ($event['registered_count'] > 0 && $sessionCount > 0) {
-    $attendanceRate = round($totalCheckIns / ($event['registered_count'] * $sessionCount) * 100) . '%';
+if ($event['registered_count'] > 0 && $sessionCount > 0) {   // avoid dividing by zero
+    $possibleCheckIns = $event['registered_count'] * $sessionCount;
+    $rate = $totalCheckIns / $possibleCheckIns * 100;
+    $rate = round($rate);
+    $attendanceRate = $rate . '%';
 }
 
 // Badge colour for the status
@@ -132,14 +135,19 @@ require __DIR__ . '/includes/header.php';
         <?php $number = 1; ?>
         <?php foreach ($sessions as $sessionRow) { ?>
           <?php
+          // This session's check-in rate. Nobody registered means no rate (and no dividing by zero).
           $rate = '-';
           if ($event['registered_count'] > 0) {
-              $rate = round($sessionRow['checked_in'] / $event['registered_count'] * 100) . '%';
+              $rate = $sessionRow['checked_in'] / $event['registered_count'] * 100;
+              $rate = round($rate) . '%';
           }
+
+          $timestamp = strtotime($sessionRow['start_time']);
+          $sessionDay = date('j M', $timestamp);   // for example 5 Dec
           ?>
           <tr>
             <td><?php echo $number; ?>. <?php echo e($sessionRow['title']); ?></td>
-            <td><?php echo e(date('j M', strtotime($sessionRow['start_time']))); ?></td>
+            <td><?php echo e($sessionDay); ?></td>
             <td><?php echo e($sessionRow['checked_in']); ?> / <?php echo e($event['registered_count']); ?></td>
             <td><?php echo e($rate); ?></td>
           </tr>
@@ -174,7 +182,8 @@ require __DIR__ . '/includes/header.php';
           <?php
           $percent = '-';
           if ($sessionCount > 0) {
-              $percent = round($person['attended'] / $sessionCount * 100) . '%';
+              $percent = $person['attended'] / $sessionCount * 100;
+              $percent = round($percent) . '%';
           }
           $certificate = 'Not issued';
           if ($person['has_certificate'] > 0) {

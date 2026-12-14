@@ -20,7 +20,7 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title,
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
                             WHERE e.event_id = :event_id AND e.organiser_id = :organiser_id");
-$statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+$statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
 $event = $statement->fetch();
 
 if ($event === false) {
@@ -31,7 +31,7 @@ $statement = $pdo->prepare('SELECT session_id, title, start_time
                             FROM sessions
                             WHERE event_id = :event_id
                             ORDER BY start_time');
-$statement->execute(['event_id' => $eventId]);
+$statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
 $pageTitle = 'Check-in';

@@ -9,7 +9,7 @@ $currentUser = current_user();
 
 // The attendance rule choices (FR-04). A dropdown keeps the value to a few sensible options.
 // They are text, so the check below can compare them exactly.
-$attendanceOptions = ['50', '60', '70', '75', '80', '90', '100'];
+$attendanceOptions = array('50', '60', '70', '75', '80', '90', '100');
 
 // Starting values for an empty form
 $title = '';
@@ -18,7 +18,7 @@ $venue = '';
 $capacity = '';
 $deadline = '';        // the format a datetime-local box uses, for example 2026-12-01T17:00
 $attendancePct = '75';
-$errors = [];
+$errors = array();
 
 // One database connection for the whole page
 $pdo = db();
@@ -33,7 +33,7 @@ if ($eventId > 0) {
     // Load the event, but only if it belongs to this organiser
     $statement = $pdo->prepare('SELECT * FROM events
                                 WHERE event_id = :event_id AND organiser_id = :organiser_id');
-    $statement->execute(['event_id' => $eventId, 'organiser_id' => $currentUser['id']]);
+    $statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
     $event = $statement->fetch();
 
     if ($event === false) {
@@ -53,20 +53,21 @@ if ($eventId > 0) {
         $description = $event['description'];
         $venue = $event['venue'];
         $capacity = (string) $event['capacity'];
-        $deadline = date('Y-m-d\TH:i', strtotime($event['registration_deadline']));   // the datetime-local format
+        $timestamp = strtotime($event['registration_deadline']);   // database text -> seconds since 1970
+        $deadline = date('Y-m-d\TH:i', $timestamp);               // seconds -> the datetime-local format
         $attendancePct = (string) $event['min_attendance_pct'];
     }
 }
 
 // In edit mode, load this event's sessions for the Sessions card (CRUD 2: Read).
 // The event's owner has already been checked above.
-$sessions = [];
+$sessions = array();
 if ($eventId > 0) {
     $statement = $pdo->prepare('SELECT session_id, title, start_time, end_time
                                 FROM sessions
                                 WHERE event_id = :event_id
                                 ORDER BY start_time');
-    $statement->execute(['event_id' => $eventId]);
+    $statement->execute(array('event_id' => $eventId));
     $sessions = $statement->fetchAll();
 }
 
@@ -86,12 +87,17 @@ if (isset($_GET['session_not_deleted'])) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // 1. Read the form
-    $title = trim(post_value('title'));
-    $description = trim(post_value('description'));
-    $venue = trim(post_value('venue'));
-    $capacity = trim(post_value('capacity'));
-    $deadline = trim(post_value('registration_deadline'));
+    // 1. Read the form. post_value() reads one field; trim() removes spaces at the start and end.
+    $title = post_value('title');
+    $title = trim($title);
+    $description = post_value('description');
+    $description = trim($description);
+    $venue = post_value('venue');
+    $venue = trim($venue);
+    $capacity = post_value('capacity');
+    $capacity = trim($capacity);
+    $deadline = post_value('registration_deadline');
+    $deadline = trim($deadline);
     $attendancePct = post_value('min_attendance_pct');
 
     // 2. Check every field on the server (FR-04)
@@ -113,31 +119,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Capacity must be a whole number from 1 to 10,000.
     // filter_var() gives back the number, or false if the text is not a whole number in that range.
-    $capacityNumber = filter_var($capacity, FILTER_VALIDATE_INT, [
-        'options' => ['min_range' => 1, 'max_range' => 10000]
-    ]);
+    $capacityRules = array(
+        'options' => array('min_range' => 1, 'max_range' => 10000)
+    );
+    $capacityNumber = filter_var($capacity, FILTER_VALIDATE_INT, $capacityRules);
     if ($capacityNumber === false) {
         $errors['capacity'] = 'Capacity must be a whole number between 1 and 10,000.';
     }
 
     // The deadline must be a real date and time, and in the future
-    $deadlineDate = DateTime::createFromFormat('Y-m-d\TH:i', $deadline);
+    // parse_datetime_local() (in helpers.php) gives back a DateTime, or false if the date is not real
+    $deadlineDate = parse_datetime_local($deadline);
+    $now = new DateTime();   // the current date and time
+
     if ($deadline === '') {
         $errors['registration_deadline'] = 'Please choose the registration deadline.';
-    } elseif ($deadlineDate === false || $deadlineDate->format('Y-m-d\TH:i') !== $deadline) {
+    } elseif ($deadlineDate === false) {
         $errors['registration_deadline'] = 'Please choose a valid date and time.';
-    } elseif ($deadlineDate <= new DateTime()) {
+    } elseif ($deadlineDate <= $now) {
         $errors['registration_deadline'] = 'The registration deadline must be in the future.';
     }
 
     // The attendance rule must be exactly one of the dropdown choices
-    if (!in_array($attendancePct, $attendanceOptions, true)) {
+    // in_array() with true at the end compares exactly, so '75' matches but 75.0 or ' 75' do not
+    if (in_array($attendancePct, $attendanceOptions, true) === false) {
         $errors['min_attendance_pct'] = 'Please choose the minimum attendance from the list.';
         $attendancePct = '75';
     }
 
     // 3. No errors: save the event
     if (count($errors) === 0) {
+
+        // The database stores dates as 2026-12-01 17:00:00
+        $deadlineText = $deadlineDate->format('Y-m-d H:i:s');
 
         if ($eventId > 0) {
             // Edit: update the existing event. organiser_id is in the WHERE again,
@@ -148,16 +162,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         min_attendance_pct = :attendance
                     WHERE event_id = :event_id AND organiser_id = :organiser_id';
             $statement = $pdo->prepare($sql);
-            $statement->execute([
+            $statement->execute(array(
                 'title' => $title,
                 'description' => $description,
                 'venue' => $venue,
                 'capacity' => $capacityNumber,
-                'deadline' => $deadlineDate->format('Y-m-d H:i:s'),
+                'deadline' => $deadlineText,
                 'attendance' => $attendancePct,
                 'event_id' => $eventId,
                 'organiser_id' => $currentUser['id'],
-            ]);
+            ));
 
             redirect('organiser-events.php?updated=1');
 
@@ -168,15 +182,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     VALUES (:organiser_id, :title, :description, :venue, :capacity,
                             :deadline, :attendance)';
             $statement = $pdo->prepare($sql);
-            $statement->execute([
+            $statement->execute(array(
                 'organiser_id' => $currentUser['id'],   // from the session, never from the form
                 'title' => $title,
                 'description' => $description,
                 'venue' => $venue,
                 'capacity' => $capacityNumber,
-                'deadline' => $deadlineDate->format('Y-m-d H:i:s'),
+                'deadline' => $deadlineText,
                 'attendance' => $attendancePct,
-            ]);
+            ));
 
             redirect('organiser-events.php?created=1');
         }

@@ -18,7 +18,7 @@ $statement = $pdo->prepare('SELECT s.event_id
                             FROM sessions s
                             JOIN events e ON e.event_id = s.event_id
                             WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
-$statement->execute(['session_id' => $sessionId, 'organiser_id' => $currentUser['id']]);
+$statement->execute(array('session_id' => $sessionId, 'organiser_id' => $currentUser['id']));
 $found = $statement->fetch();
 
 if ($found === false) {
@@ -29,7 +29,7 @@ $eventId = (int) $found['event_id'];
 
 try {
     $statement = $pdo->prepare('DELETE FROM sessions WHERE session_id = :session_id');
-    $statement->execute(['session_id' => $sessionId]);
+    $statement->execute(array('session_id' => $sessionId));
     redirect('event-form.php?id=' . $eventId . '&session_deleted=1');
 
 } catch (PDOException $exception) {
