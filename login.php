@@ -27,7 +27,7 @@ if (isset($_GET['check_email'])) {
     $message = 'Your account has been created. We have sent a link to your email address. Please click it to confirm your address, then log in.';
 }
 if (isset($_GET['email_failed'])) {
-    $message = 'Your account has been created, but the confirmation email could not be sent. You can ask for a new link below the login form.';
+    $message = 'Your account has been created, but the confirmation email could not be sent. Please use "Send a new link" below the form.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -128,6 +128,8 @@ require __DIR__ . '/includes/header.php';
         <p class="text-center small mt-3 mb-0">
           No account yet? <a href="signup.php">Sign up</a>
         </p>
+        <p class="small text-center mb-0">Did not get the confirmation email?
+          <a href="resend-verification.php">Send a new link</a></p>
       </div>
     </div>
   </div>
