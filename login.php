@@ -10,6 +10,7 @@ if (current_user() !== null) {
 
 $email = '';
 $error = '';
+$showResendLink = false;   // true when the password was right but the email address is not confirmed yet
 $message = '';
 
 // Messages sent from other pages in the address, for example login.php?signed_up=1
@@ -21,6 +22,12 @@ if (isset($_GET['logged_out'])) {
 }
 if (isset($_GET['need_login'])) {
     $message = 'Please log in to open that page.';
+}
+if (isset($_GET['check_email'])) {
+    $message = 'Your account has been created. We have sent a link to your email address. Please click it to confirm your address, then log in.';
+}
+if (isset($_GET['email_failed'])) {
+    $message = 'Your account has been created, but the confirmation email could not be sent. Please use "Send a new link" below the form.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -36,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         // Find the account with this email (a prepared statement, as in sign-up)
         $pdo = db();
-        $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role
+        $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role, email_verified_at
                                     FROM users
                                     WHERE email = :email');
         $statement->execute(array('email' => $email));
@@ -49,7 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $passwordIsCorrect = password_verify($password, $account['password_hash']);
         }
 
-        if ($passwordIsCorrect === true) {
+        if ($passwordIsCorrect === true && $account['email_verified_at'] === null) {
+            // Right password, but the email address has not been confirmed yet
+            $error = 'Please confirm your email address first, using the link in the email we sent you.';
+            $showResendLink = true;
+
+        } elseif ($passwordIsCorrect === true) {
 
             // Correct: give the visitor a brand new session ID, then remember who they are
             session_regenerate_id(true);
@@ -92,6 +104,9 @@ require __DIR__ . '/includes/header.php';
 
         <?php if ($error !== '') { ?>
           <div class="alert alert-danger"><?php echo e($error); ?></div>
+          <?php if ($showResendLink === true) { ?>
+            <p class="small"><a href="resend-verification.php">Send me a new confirmation link</a></p>
+          <?php } ?>
         <?php } ?>
 
         <form method="post" action="login.php" novalidate>
@@ -113,6 +128,8 @@ require __DIR__ . '/includes/header.php';
         <p class="text-center small mt-3 mb-0">
           No account yet? <a href="signup.php">Sign up</a>
         </p>
+        <p class="small text-center mb-0">Did not get the confirmation email?
+          <a href="resend-verification.php">Send a new link</a></p>
       </div>
     </div>
   </div>
