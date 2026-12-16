@@ -53,11 +53,26 @@ if ($session === false) {
     send_json(404, array('status' => 'not_found', 'message' => 'Session not found.'));
 }
 
-// Test answer: only a logged-in organiser sending POST gets this far
-$answer = array(
-    'status' => 'test',
-    'message' => 'The check-in API is working.',
-    'session_id' => $session['session_id'],
-);
+// Find the registration with this QR token, but only for the event this session belongs to.
+// Checking the event stops a QR code for one workshop being used to check in to another.
+// The JOIN brings in the participant's name, so the scanner can show who was checked in.
+$statement = $pdo->prepare('SELECT r.registration_id, r.status, u.full_name
+                            FROM registrations r
+                            JOIN users u ON u.user_id = r.user_id
+                            WHERE r.qr_token = :qr_token AND r.event_id = :event_id');
+$statement->execute(array('qr_token' => $qrToken, 'event_id' => $session['event_id']));
+$registration = $statement->fetch();   // one row as an array, or false if nothing matched
 
-echo json_encode($answer);
+// No match: a wrong or made-up token, or a QR code for a different event
+if ($registration === false) {
+    send_json(404, array('status' => 'not_registered', 'message' => 'This QR code is not registered for this event.'));
+}
+
+// The participant registered but then cancelled, so they should not be checked in
+if ($registration['status'] === 'cancelled') {
+    send_json(409, array('status' => 'cancelled', 'message' => 'This registration was cancelled.'));
+}
+
+// Each send_json() above stops the script, so reaching this line means the registration is valid.
+// Test answer for now: Step 4b replaces it with saving the attendance row.
+send_json(200, array('status' => 'test', 'name' => $registration['full_name']));
