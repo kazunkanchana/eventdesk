@@ -73,6 +73,14 @@ if ($registration['status'] === 'cancelled') {
     send_json(409, array('status' => 'cancelled', 'message' => 'This registration was cancelled.'));
 }
 
-// Each send_json() above stops the script, so reaching this line means the registration is valid.
-// Test answer for now: Step 4b replaces it with saving the attendance row.
-send_json(200, array('status' => 'test', 'name' => $registration['full_name']));
+// Record that this registration attended this session.
+// attendance_id and checked_in_at are filled in by MySQL (AUTO_INCREMENT and DEFAULT CURRENT_TIMESTAMP).
+$statement = $pdo->prepare("INSERT INTO attendance (registration_id, session_id, method)
+                            VALUES (:registration_id, :session_id, 'qr')");
+$statement->execute(array('registration_id' => $registration['registration_id'], 'session_id' => $sessionId));
+
+send_json(200, array(
+    'status' => 'checked_in',                  // what happened
+    'name' => $registration['full_name'],      // who (from the Step 4a query)
+    'time' => date('H:i'),                     // when, for example 14:30
+));
