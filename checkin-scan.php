@@ -77,8 +77,24 @@ if ($registration['status'] === 'cancelled') {
 // attendance_id and checked_in_at are filled in by MySQL (AUTO_INCREMENT and DEFAULT CURRENT_TIMESTAMP).
 $statement = $pdo->prepare("INSERT INTO attendance (registration_id, session_id, method)
                             VALUES (:registration_id, :session_id, 'qr')");
-$statement->execute(array('registration_id' => $registration['registration_id'], 'session_id' => $sessionId));
 
+// A second scan of the same person breaks the UNIQUE rule uq_attendance_once (one row per registration
+// per session). MySQL then refuses the INSERT with error 1062 and PDO throws an exception, which we catch.
+// We let the database decide instead of running a SELECT first: two organisers scanning the same person
+// at the same moment could both see "not checked in yet", but only one INSERT can pass the UNIQUE rule.
+try {
+    $statement->execute(array('registration_id' => $registration['registration_id'], 'session_id' => $sessionId));
+} catch (PDOException $exception) {
+    // errorInfo[1] holds MySQL's own error number; 1062 means "duplicate entry"
+    if ($exception->errorInfo[1] === 1062) {
+        // Being scanned twice is normal at the door, so this is a 200 answer, not an error
+        send_json(200, array('status' => 'already_checked_in', 'name' => $registration['full_name'], 'message' => 'Already checked in for this session.'));
+    }
+    // Any other database problem is a real error, so throw it again and let PHP report it
+    throw $exception;
+}
+
+// Only reached when the INSERT worked: this is the first scan for this session
 send_json(200, array(
     'status' => 'checked_in',                  // what happened
     'name' => $registration['full_name'],      // who (from the Step 4a query)
