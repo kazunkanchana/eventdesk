@@ -31,10 +31,33 @@ if ($currentUser['role'] !== 'organiser') {
     send_json(403, array('status' => 'not_allowed', 'message' => 'Only organisers can check people in.'));
 }
 
+// Read the two values the scanner sends
+$sessionId = (int) post_value('session_id');
+$qrToken = post_value('qr_token');
+
+if ($sessionId === 0 || $qrToken === '') {
+    send_json(400, array('status' => 'bad_request', 'message' => 'Send a session_id and a qr_token.'));
+}
+
+$pdo = db();
+
+// Find the session, but only if its event belongs to this organiser
+$statement = $pdo->prepare('SELECT s.session_id, s.event_id
+                            FROM sessions s
+                            JOIN events e ON e.event_id = s.event_id
+                            WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
+$statement->execute(array('session_id' => $sessionId, 'organiser_id' => $currentUser['id']));
+$session = $statement->fetch();
+
+if ($session === false) {
+    send_json(404, array('status' => 'not_found', 'message' => 'Session not found.'));
+}
+
 // Test answer: only a logged-in organiser sending POST gets this far
 $answer = array(
     'status' => 'test',
     'message' => 'The check-in API is working.',
+    'session_id' => $session['session_id'],
 );
 
 echo json_encode($answer);
