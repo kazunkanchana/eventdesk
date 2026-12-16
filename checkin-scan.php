@@ -87,8 +87,23 @@ try {
 } catch (PDOException $exception) {
     // errorInfo[1] holds MySQL's own error number; 1062 means "duplicate entry"
     if ($exception->errorInfo[1] === 1062) {
+        // Find when this person was first checked in for this session
+        $statement = $pdo->prepare('SELECT checked_in_at
+                                    FROM attendance
+                                    WHERE registration_id = :registration_id AND session_id = :session_id');
+        $statement->execute(array('registration_id' => $registration['registration_id'], 'session_id' => $sessionId));
+        $firstScan = $statement->fetch();   // a row (array), not the time itself
+
+        // strtotime() turns the database text (2026-12-16 19:19:07) into a timestamp; date() shows it as 19:19
+        $firstTime = date('H:i', strtotime($firstScan['checked_in_at']));
+
         // Being scanned twice is normal at the door, so this is a 200 answer, not an error
-        send_json(200, array('status' => 'already_checked_in', 'name' => $registration['full_name'], 'message' => 'Already checked in for this session.'));
+        send_json(200, array(
+            'status' => 'already_checked_in',
+            'name' => $registration['full_name'],
+            'time' => $firstTime,
+            'message' => 'Already checked in at ' . $firstTime . '.',
+        ));
     }
     // Any other database problem is a real error, so throw it again and let PHP report it
     throw $exception;
