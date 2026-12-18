@@ -21,6 +21,12 @@ $sql = "SELECT e.event_id, e.title, e.venue, e.capacity, e.registration_deadline
         WHERE e.status = 'published'";
 $params = array();
 
+// Only list events that are still open for registration, as the page heading says.
+// PHP's clock is used (Sri Lankan time, set in init.php), not MySQL's NOW(), as in register.php.
+$now = date('Y-m-d H:i:s');
+$sql = $sql . ' AND e.registration_deadline > :now';
+$params['now'] = $now;
+
 // The search text goes in as a value of the prepared statement, never into the SQL itself
 if ($search !== '') {
     // Add the search condition to the end of the SQL text (the . joins two pieces of text)
