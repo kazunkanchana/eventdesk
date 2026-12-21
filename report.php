@@ -1,8 +1,10 @@
 <?php
 // report.php: event report for the organiser (FR-21). The figures are read from the database,
-// so they show zero until participants register and check in. Export CSV and certificates come later.
+// so they show zero until participants register and check in. Certificates are generated from here
+// once the event is completed (FR-18). Export CSV comes later.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/attendance.php';   // the same attendance rule as the certificates
 require_role('organiser');
 
 $currentUser = current_user();
@@ -14,7 +16,7 @@ if (isset($_GET['event_id'])) {
 }
 
 // The event, with its registration and certificate counts, only if it belongs to this organiser
-$statement = $pdo->prepare("SELECT e.event_id, e.title, e.status,
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.status, e.min_attendance_pct,
                                    (SELECT COUNT(*) FROM registrations r
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count,
                                    (SELECT COUNT(*) FROM registrations r
@@ -40,16 +42,37 @@ $statement = $pdo->prepare('SELECT s.title, s.start_time,
 $statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
-// Participants who are registered, with how many sessions they attended
-$statement = $pdo->prepare("SELECT u.full_name, u.email,
-                                   (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended,
-                                   (SELECT COUNT(*) FROM certificates c WHERE c.registration_id = r.registration_id) AS has_certificate
+// Participants who are registered, with how many sessions they attended and their certificate code.
+// LEFT JOIN keeps people with no certificate in the list; their verification_code is then NULL.
+$statement = $pdo->prepare("SELECT u.full_name, u.email, c.verification_code,
+                                   (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended
                             FROM registrations r
                             JOIN users u ON u.user_id = r.user_id
+                            LEFT JOIN certificates c ON c.registration_id = r.registration_id
                             WHERE r.event_id = :event_id AND r.status = 'registered'
                             ORDER BY u.full_name");
 $statement->execute(array('event_id' => $eventId));
 $participants = $statement->fetchAll();
+
+// Messages sent back by certificates-generate.php
+$message = '';
+$messageType = 'success';
+if (isset($_GET['issued'])) {
+    $issuedCount = (int) $_GET['issued'];
+    if ($issuedCount === 1) {
+        $message = '1 new certificate was generated.';
+    } else {
+        $message = $issuedCount . ' new certificates were generated.';
+    }
+    if ($issuedCount === 0) {
+        $message = 'No new certificates were needed. Everyone who qualifies already has one.';
+        $messageType = 'info';
+    }
+}
+if (isset($_GET['not_generated'])) {
+    $message = 'Certificates can only be generated for your own events after they are marked as completed.';
+    $messageType = 'warning';
+}
 
 // Overall attendance rate = check-ins / (registered people x sessions)
 $sessionCount = count($sessions);
@@ -84,9 +107,21 @@ require __DIR__ . '/includes/header.php';
   </h1>
   <div class="d-flex gap-2">
     <button type="button" class="btn btn-outline-secondary" disabled title="Built in the reports stage">Export CSV</button>
-    <button type="button" class="btn btn-primary" disabled title="Built in the certificates stage">Generate certificates</button>
+    <?php if ($event['status'] === 'completed') { ?>
+      <!-- FR-18: a POST form, because generating certificates changes the database -->
+      <form method="post" action="certificates-generate.php" class="d-inline">
+        <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
+        <button type="submit" class="btn btn-primary">Generate certificates</button>
+      </form>
+    <?php } else { ?>
+      <button type="button" class="btn btn-primary" disabled title="Mark the event as completed first">Generate certificates</button>
+    <?php } ?>
   </div>
 </div>
+
+<?php if ($message !== '') { ?>
+  <div class="alert alert-<?php echo $messageType; ?>"><?php echo e($message); ?></div>
+<?php } ?>
 
 <!-- Summary figures -->
 <div class="row g-3 mb-4">
@@ -180,14 +215,22 @@ require __DIR__ . '/includes/header.php';
       <tbody>
         <?php foreach ($participants as $person) { ?>
           <?php
+          // The same function the certificates use, so the report and the certificates always agree
           $percent = '-';
+          $percentage = attendance_percentage($person['attended'], $sessionCount);
           if ($sessionCount > 0) {
-              $percent = $person['attended'] / $sessionCount * 100;
-              $percent = round($percent) . '%';
+              $percent = round($percentage) . '%';
           }
+
+          // Issued (with its code), Not eligible (completed event, below the minimum), or Not issued yet
           $certificate = 'Not issued';
-          if ($person['has_certificate'] > 0) {
-              $certificate = 'Issued';
+          if ($person['verification_code'] !== null) {
+              $certificate = 'Issued (' . $person['verification_code'] . ')';
+          } elseif ($event['status'] === 'completed') {
+              $qualifies = meets_attendance_rule($percentage, $event['min_attendance_pct']);
+              if ($qualifies === false) {
+                  $certificate = 'Not eligible';
+              }
           }
           ?>
           <tr>
