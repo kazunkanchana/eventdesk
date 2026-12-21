@@ -12,13 +12,16 @@ $currentUser = current_user();
 $pdo = db();
 
 // Every registration of this participant, with the event title, first session,
-// number of sessions and how many of them they have attended
+// number of sessions, how many of them they have attended, and the certificate code if one was issued
+// (LEFT JOIN: a registration with no certificate still appears, with verification_code NULL)
 $statement = $pdo->prepare("SELECT r.registration_id, r.qr_token, r.status, e.title,
                                    (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session,
                                    (SELECT COUNT(*) FROM sessions s WHERE s.event_id = e.event_id) AS session_count,
-                                   (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended
+                                   (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended,
+                                   c.verification_code
                             FROM registrations r
                             JOIN events e ON e.event_id = r.event_id
+                            LEFT JOIN certificates c ON c.registration_id = r.registration_id
                             WHERE r.user_id = :user_id
                             ORDER BY first_session");
 $statement->execute(array('user_id' => $currentUser['id']));
@@ -115,7 +118,12 @@ require __DIR__ . '/includes/header.php';
               <td><span class="badge <?php echo $badgeClass; ?>"><?php echo e($statusLabel); ?></span></td>
               <td><?php echo e($row['attended']); ?> of <?php echo e($row['session_count']); ?></td>
               <td>
-                <?php if ($row['status'] === 'registered') { ?>
+                <?php if ($row['verification_code'] !== null) { ?>
+                  <!-- A certificate was issued (FR-18). The PDF download (FR-19) comes in a later step;
+                       for now the participant sees the code and can check it on the public page. -->
+                  Certificate
+                  <a href="verify.php?code=<?php echo e($row['verification_code']); ?>"><?php echo e($row['verification_code']); ?></a>
+                <?php } elseif ($row['status'] === 'registered') { ?>
                   <a href="my-registrations.php?show=<?php echo e($row['registration_id']); ?>">Show QR</a>
                 <?php } else { ?>
                   <span class="text-muted">-</span>
