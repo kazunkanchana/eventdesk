@@ -1,6 +1,6 @@
 <?php
-// checkin-scan.php: the check-in API (FR-14).
-// The scanner on checkin.php sends a QR token here, and this page answers in JSON, not HTML.
+// checkin-scan.php: the check-in API (FR-14, FR-16).
+// The scanner and the manual search on checkin.php send a QR token here, and this page answers in JSON, not HTML.
 
 require_once __DIR__ . '/includes/init.php';
 
@@ -73,17 +73,29 @@ if ($registration['status'] === 'cancelled') {
     send_json(409, array('status' => 'cancelled', 'message' => 'This registration was cancelled.'));
 }
 
+// How the person was checked in. The camera on checkin.php sends method=qr, and the manual search
+// on the same page sends method=manual (FR-16). Requests that send no method, such as the Postman
+// tests, count as qr. Only the two values allowed by the ENUM in the attendance table can get through.
+$method = 'qr';
+if (post_value('method') === 'manual') {
+    $method = 'manual';
+}
+
 // Record that this registration attended this session.
 // attendance_id and checked_in_at are filled in by MySQL (AUTO_INCREMENT and DEFAULT CURRENT_TIMESTAMP).
-$statement = $pdo->prepare("INSERT INTO attendance (registration_id, session_id, method)
-                            VALUES (:registration_id, :session_id, 'qr')");
+$statement = $pdo->prepare('INSERT INTO attendance (registration_id, session_id, method)
+                            VALUES (:registration_id, :session_id, :method)');
 
 // A second scan of the same person breaks the UNIQUE rule uq_attendance_once (one row per registration
 // per session). MySQL then refuses the INSERT with error 1062 and PDO throws an exception, which we catch.
 // We let the database decide instead of running a SELECT first: two organisers scanning the same person
 // at the same moment could both see "not checked in yet", but only one INSERT can pass the UNIQUE rule.
 try {
-    $statement->execute(array('registration_id' => $registration['registration_id'], 'session_id' => $sessionId));
+    $statement->execute(array(
+        'registration_id' => $registration['registration_id'],
+        'session_id' => $sessionId,
+        'method' => $method,
+    ));
 } catch (PDOException $exception) {
     // errorInfo[1] holds MySQL's own error number; 1062 means "duplicate entry"
     if ($exception->errorInfo[1] === 1062) {
