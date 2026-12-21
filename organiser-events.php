@@ -30,6 +30,13 @@ if (isset($_GET['not_published'])) {
     $message = 'That event could not be published. Only your own draft events with at least one session can be published.';
     $messageType = 'warning';
 }
+if (isset($_GET['completed'])) {
+    $message = 'The event is now completed. You can generate certificates from its report.';
+}
+if (isset($_GET['not_completed'])) {
+    $message = 'That event could not be completed. Only your own published events can be completed, after their last session has ended.';
+    $messageType = 'warning';
+}
 
 // Read only this organiser's events, with the number of sessions and the first session time
 $pdo = db();
@@ -101,6 +108,14 @@ require __DIR__ . '/includes/header.php';
               <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
               <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
               <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Report</a>
+                <?php if ($event['status'] === 'published') { ?>
+                <!-- Complete (FR-06): event-complete.php checks again that the last session has ended -->
+                <form method="post" action="event-complete.php" class="d-inline"
+                        onsubmit="return confirm('Mark this event as completed? Check-in closes and certificates can then be generated.');">
+                    <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
+                    <button type="submit" class="btn btn-sm btn-outline-dark">Complete</button>
+                </form>
+                <?php } ?>
                 <?php if ($event['status'] === 'draft') { ?>
                 <form method="post" action="event-delete.php" class="d-inline"
                         onsubmit="return confirm('Delete this draft event and its sessions? This cannot be undone.');">
