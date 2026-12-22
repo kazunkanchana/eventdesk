@@ -15,6 +15,7 @@ $pdo = db();
 // number of sessions, how many of them they have attended, and the certificate code if one was issued
 // (LEFT JOIN: a registration with no certificate still appears, with verification_code NULL)
 $statement = $pdo->prepare("SELECT r.registration_id, r.qr_token, r.status, e.title,
+                                   e.registration_deadline, e.status AS event_status,
                                    (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session,
                                    (SELECT COUNT(*) FROM sessions s WHERE s.event_id = e.event_id) AS session_count,
                                    (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended,
@@ -70,6 +71,18 @@ if (isset($_GET['email_failed'])) {
     $messageType = 'warning';
 }
 
+// registration-cancel.php sends people back with one of these two
+if (isset($_GET['cancelled'])) {
+    $message = 'Your registration has been cancelled and your QR code no longer works. You can register again before the deadline if places are left.';
+}
+if (isset($_GET['not_cancelled'])) {
+    $message = 'That registration could not be cancelled. You can only cancel before the registration deadline and before you have been checked in.';
+    $messageType = 'warning';
+}
+
+// The current time as text, to compare with each event's registration deadline in the table below
+$now = date('Y-m-d H:i:s');
+
 $pageTitle = 'My registrations';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -111,6 +124,17 @@ require __DIR__ . '/includes/header.php';
                 $badgeClass = 'bg-secondary';
             }
             $statusLabel = ucfirst($row['status']);   // registered -> Registered
+
+            // Show the Cancel button only when registration-cancel.php would accept it.
+            // This is only for display. The real check is in registration-cancel.php, on the server.
+            // Dates written as 2026-12-28 17:00:00 can be compared as text, because the largest unit comes first.
+            $canCancel = false;
+            if ($row['status'] === 'registered'
+                && $row['event_status'] === 'published'
+                && $row['registration_deadline'] > $now
+                && (int) $row['attended'] === 0) {
+                $canCancel = true;
+            }
             ?>
             <tr>
               <td><?php echo e($row['title']); ?></td>
@@ -125,6 +149,14 @@ require __DIR__ . '/includes/header.php';
                   <a href="verify.php?code=<?php echo e($row['verification_code']); ?>"><?php echo e($row['verification_code']); ?></a>
                 <?php } elseif ($row['status'] === 'registered') { ?>
                   <a href="my-registrations.php?show=<?php echo e($row['registration_id']); ?>">Show QR</a>
+                  <?php if ($canCancel === true) { ?>
+                    <!-- Cancel (FR-10): a POST form, because cancelling changes the database -->
+                    <form method="post" action="registration-cancel.php" class="d-inline"
+                          onsubmit="return confirm('Cancel this registration? Your QR code will stop working.');">
+                      <input type="hidden" name="registration_id" value="<?php echo e($row['registration_id']); ?>">
+                      <button type="submit" class="btn btn-sm btn-outline-danger ms-2">Cancel</button>
+                    </form>
+                  <?php } ?>
                 <?php } else { ?>
                   <span class="text-muted">-</span>
                 <?php } ?>
