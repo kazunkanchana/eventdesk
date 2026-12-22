@@ -1,7 +1,7 @@
 <?php
-// checkin.php: the organiser's check-in screen for one event, designed for a phone (FR-14, FR-15).
-// The session list is real. Camera scanning and manual check-in are built in the QR check-in stage,
-// so the rest of the page shows the planned layout.
+// checkin.php: the organiser's check-in screen for one event, designed for a phone (FR-14).
+// PHP builds the page once. After that, the JavaScript in assets/js/checkin.js runs the camera
+// and sends each QR code it reads to checkin-scan.php (the check-in API) without reloading the page.
 
 require_once __DIR__ . '/includes/init.php';
 require_role('organiser');
@@ -27,12 +27,26 @@ if ($event === false) {
     show_not_found('Event not found. Open check-in from the My events page.');
 }
 
-$statement = $pdo->prepare('SELECT session_id, title, start_time
-                            FROM sessions
-                            WHERE event_id = :event_id
-                            ORDER BY start_time');
+// The sessions of this event, each with how many people are already checked in to it.
+// The count is a subquery on the attendance table, like registered_count above.
+$statement = $pdo->prepare('SELECT s.session_id, s.title, s.start_time,
+                                   (SELECT COUNT(*) FROM attendance a
+                                     WHERE a.session_id = s.session_id) AS checked_in_count
+                            FROM sessions s
+                            WHERE s.event_id = :event_id
+                            ORDER BY s.start_time');
 $statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
+
+// Everyone registered for this event, for the manual check-in list (FR-16): people who forgot or
+// cannot show their QR code. Cancelled registrations are left out, because the API would refuse them.
+$statement = $pdo->prepare("SELECT u.full_name, u.email, r.qr_token
+                            FROM registrations r
+                            JOIN users u ON u.user_id = r.user_id
+                            WHERE r.event_id = :event_id AND r.status = 'registered'
+                            ORDER BY u.full_name");
+$statement->execute(array('event_id' => $eventId));
+$participants = $statement->fetchAll();
 
 $pageTitle = 'Check-in';
 require __DIR__ . '/includes/header.php';
@@ -50,12 +64,15 @@ require __DIR__ . '/includes/header.php';
 
     <?php } else { ?>
 
-      <!-- Session picker (real sessions of this event) -->
+      <!-- Session picker (real sessions of this event). The JavaScript reads the chosen value
+           and sends it to the API with every scan, so the person is checked in to this session.
+           data-checked-in carries each session's count to the JavaScript (read there as dataset.checkedIn). -->
       <label for="session_id" class="form-label fw-semibold">Session</label>
       <select id="session_id" class="form-select mb-3">
         <?php $number = 1; ?>
         <?php foreach ($sessions as $sessionRow) { ?>
-          <option value="<?php echo e($sessionRow['session_id']); ?>">
+          <option value="<?php echo e($sessionRow['session_id']); ?>"
+                  data-checked-in="<?php echo e($sessionRow['checked_in_count']); ?>">
             <?php echo $number; ?>. <?php echo e($sessionRow['title']); ?>
             (<?php echo e(format_datetime($sessionRow['start_time'])); ?>)
           </option>
@@ -63,33 +80,62 @@ require __DIR__ . '/includes/header.php';
         <?php } ?>
       </select>
 
-      <!-- Camera area (planned: html5-qrcode reads the QR code here) -->
-      <div class="bg-dark text-white rounded d-flex flex-column align-items-center justify-content-center mb-3"
-           style="height: 260px;">
-        <div style="width: 150px; height: 150px; border: 3px dashed #ffffff;"></div>
-        <div class="small mt-3">Camera view: point at the QR code</div>
+      <!-- Camera area: html5-qrcode draws the camera view inside this div -->
+      <div id="reader" class="mb-3"></div>
+
+      <!-- Result of the last scan. checkin.js replaces the text and the colour after each answer.
+           aria-live="polite" makes screen readers read out the new result when it changes. -->
+      <div id="scan-result" class="alert alert-secondary mb-3" aria-live="polite">
+        <div class="h5 mb-1">Ready to scan</div>
+        <div>Choose the session, start the camera and point it at a participant's QR code.</div>
       </div>
 
-      <!-- Result of the last scan (sample) -->
-      <div class="alert alert-success mb-2">
-        <div class="h5 mb-1">Checked in</div>
-        <div>Sample Participant &middot; 09:02</div>
-      </div>
-      <p class="small text-muted mb-3">Other results: "Already checked in at 08:55", "Not registered for this event",
-        "Registration cancelled".</p>
+      <!-- Live count. PHP fills in the first session's number; checkin.js changes it when another
+           session is chosen and adds one after each successful scan, without reloading the page. -->
+      <p class="fw-semibold">
+        <span id="checked-in-count"><?php echo e($sessions[0]['checked_in_count']); ?></span>
+        of <?php echo e($event['registered_count']); ?> checked in for this session
+      </p>
 
-      <p class="fw-semibold">0 of <?php echo e($event['registered_count']); ?> checked in for this session</p>
-
-      <!-- Manual check-in (planned) -->
+      <!-- Manual check-in (FR-16): type part of a name or email, then press Check in next to the person.
+           The list is filtered in the browser as you type, so there is no Find button and no page reload. -->
       <h2 class="h6">Manual check-in</h2>
-      <div class="d-flex gap-2 mb-3">
-        <input type="search" class="form-control" placeholder="Search name or email" disabled>
-        <button type="button" class="btn btn-outline-secondary" disabled>Find</button>
-      </div>
+      <label for="manual-search" class="visually-hidden">Search name or email</label>
+      <input type="search" id="manual-search" class="form-control mb-2"
+             placeholder="Search name or email" autocomplete="off">
 
-      <div class="alert alert-info small mb-0">
-        Planned layout: camera scanning and manual check-in are built in the QR check-in stage.
-      </div>
+      <!-- Every registered person is in this list, hidden (d-none) until the search matches them.
+           data-search holds the name and email in small letters, so the search ignores capital letters.
+           The button carries the person's QR token, and checkin.js sends it to the same API as the camera,
+           with method=manual. The organiser can only open this page for an event they own (checked at the
+           top), and could check these people in anyway, so the tokens give them nothing new. -->
+      <ul id="manual-list" class="list-group mb-2">
+        <?php foreach ($participants as $person) { ?>
+          <?php $searchText = mb_strtolower($person['full_name'] . ' ' . $person['email'], 'UTF-8'); ?>
+          <li class="list-group-item d-flex justify-content-between align-items-center gap-2 d-none"
+              data-search="<?php echo e($searchText); ?>">
+            <span>
+              <?php echo e($person['full_name']); ?><br>
+              <span class="small text-muted"><?php echo e($person['email']); ?></span>
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-success"
+                    data-token="<?php echo e($person['qr_token']); ?>">Check in</button>
+          </li>
+        <?php } ?>
+      </ul>
+      <p id="manual-hint" class="small text-muted mb-3">Type at least two letters to search.</p>
+
+      <!-- The scripts are inside the else block on purpose: they are only sent when the page also has
+           the #reader div and the session picker. An event with no sessions gets neither. -->
+
+      <!-- html5-qrcode 2.3.9 reads QR codes from the camera. integrity is the file's sha384 fingerprint:
+           if the copy from jsDelivr was ever changed, the browser refuses to run it (as with Bootstrap). -->
+      <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.9/html5-qrcode.min.js"
+              integrity="sha384-8GEJdirt7OvFgxhruTRoBm/DjHR65UAExCYejP7ePTa5Pk+iF2/UNJdpS4sZvmLj"
+              crossorigin="anonymous"></script>
+
+      <!-- Our own code for this page -->
+      <script src="assets/js/checkin.js"></script>
 
     <?php } ?>
 
