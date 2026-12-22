@@ -58,13 +58,37 @@ if ($problem !== '') {
 $randomBytes = random_bytes(32);    // 32 random bytes from a secure source
 $token = bin2hex($randomBytes);     // each byte becomes 2 characters (0-9, a-f), so 64 in total
 
-$statement = $pdo->prepare('INSERT INTO registrations (event_id, user_id, qr_token)
-                            VALUES (:event_id, :user_id, :qr_token)');
-$statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id'], 'qr_token' => $token));
+// Did this participant register for this event before and then cancel (FR-10)?
+// The database allows one row per person per event (uq_registrations_event_user), so a second INSERT
+// would fail with error 1062. The old row is used again instead.
+$statement = $pdo->prepare("SELECT registration_id FROM registrations
+                            WHERE event_id = :event_id AND user_id = :user_id AND status = 'cancelled'");
+$statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id']));
+$cancelledRow = $statement->fetch();   // the row, or false if there is none
 
-// The id MySQL gave the new registration row
-$registrationId = $pdo->lastInsertId();
-$registrationId = (int) $registrationId;
+if ($cancelledRow !== false) {
+    // Register again: switch the old row back on with the new token, so the old QR code stays useless
+    $registrationId = (int) $cancelledRow['registration_id'];
+
+    $statement = $pdo->prepare("UPDATE registrations
+                                SET status = 'registered', qr_token = :qr_token,
+                                    registered_at = :registered_at, cancelled_at = NULL
+                                WHERE registration_id = :registration_id");
+    $statement->execute(array(
+        'qr_token' => $token,
+        'registered_at' => $now,
+        'registration_id' => $registrationId,
+    ));
+} else {
+    // First time: add a new row
+    $statement = $pdo->prepare('INSERT INTO registrations (event_id, user_id, qr_token)
+                                VALUES (:event_id, :user_id, :qr_token)');
+    $statement->execute(array('event_id' => $eventId, 'user_id' => $currentUser['id'], 'qr_token' => $token));
+
+    // The id MySQL gave the new registration row
+    $registrationId = $pdo->lastInsertId();
+    $registrationId = (int) $registrationId;
+}
 
 // Send the confirmation email with the QR code (FR-11). A failed email does not undo the registration.
 $emailSent = send_confirmation_email($pdo, $registrationId);
