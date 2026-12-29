@@ -1,7 +1,8 @@
 <?php
 // report.php: event report for the organiser (FR-21). The figures are read from the database,
 // so they show zero until participants register and check in. Certificates are generated from here
-// once the event is completed (FR-18). Export CSV comes later.
+// once the event is completed (FR-18). The Export CSV button downloads the participant table
+// as a file from report-csv.php (FR-22).
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/attendance.php';   // the same attendance rule as the certificates
@@ -33,12 +34,17 @@ if ($event === false) {
     show_not_found('Event not found. Open the report from the My events page.');
 }
 
-// Attendance per session
-$statement = $pdo->prepare('SELECT s.title, s.start_time,
-                                   (SELECT COUNT(*) FROM attendance a WHERE a.session_id = s.session_id) AS checked_in
+// Attendance per session.
+// Bug fix (F2): only check-ins of people who are still registered are counted. Before, a check-in
+// of someone who later cancelled was counted too, while registered_count leaves them out,
+// so a session could show 3 / 2 and a rate above 100%. The JOIN reaches the registration's status.
+$statement = $pdo->prepare("SELECT s.title, s.start_time,
+                                   (SELECT COUNT(*) FROM attendance a
+                                     JOIN registrations r ON r.registration_id = a.registration_id
+                                     WHERE a.session_id = s.session_id AND r.status = 'registered') AS checked_in
                             FROM sessions s
                             WHERE s.event_id = :event_id
-                            ORDER BY s.start_time');
+                            ORDER BY s.start_time");
 $statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
@@ -106,7 +112,8 @@ require __DIR__ . '/includes/header.php';
     <span class="badge <?php echo $badgeClass; ?> align-middle fs-6"><?php echo e(ucfirst($event['status'])); ?></span>
   </h1>
   <div class="d-flex gap-2">
-    <button type="button" class="btn btn-outline-secondary" disabled title="Built in the reports stage">Export CSV</button>
+    <!-- FR-22: a plain link, because downloading a file changes nothing in the database -->
+    <a href="report-csv.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-secondary">Export CSV</a>
     <?php if ($event['status'] === 'completed') { ?>
       <!-- FR-18: a POST form, because generating certificates changes the database -->
       <form method="post" action="certificates-generate.php" class="d-inline">

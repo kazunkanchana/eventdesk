@@ -82,6 +82,28 @@ function parse_datetime_local($value)
     return $date;
 }
 
+// csv_safe_value() makes a piece of text safe to put in a CSV file that someone may open in Excel.
+// Excel treats a cell that starts with = + - or @ as a formula, so a participant who signed up with
+// the name =HYPERLINK("http://bad.example","Click me") would become a live link in the organiser's
+// spreadsheet. This is called CSV injection (or formula injection). Putting a ' in front makes Excel
+// show the text as it is, in the same way that e() makes text safe to show in HTML.
+function csv_safe_value($value)
+{
+    if ($value === null) {
+        return '';
+    }
+
+    $firstCharacter = substr($value, 0, 1);
+
+    // The characters that start a formula, plus tab and carriage return, which Excel also accepts
+    $dangerous = array('=', '+', '-', '@', "\t", "\r");
+
+    if (in_array($firstCharacter, $dangerous, true)) {
+        return "'" . $value;
+    }
+    return $value;
+}
+
 // show_not_found() shows a "not found" message in the normal layout and stops the script.
 function show_not_found($message)
 {
