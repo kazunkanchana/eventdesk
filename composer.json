@@ -12,6 +12,7 @@
     },
     "require": {
         "endroid/qr-code": "^6.0",
-        "phpmailer/phpmailer": "^7.5"
+        "phpmailer/phpmailer": "^7.5",
+        "dompdf/dompdf": "^3.1"
     }
 }
