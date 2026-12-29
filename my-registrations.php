@@ -143,10 +143,12 @@ require __DIR__ . '/includes/header.php';
               <td><?php echo e($row['attended']); ?> of <?php echo e($row['session_count']); ?></td>
               <td>
                 <?php if ($row['verification_code'] !== null) { ?>
-                  <!-- A certificate was issued (FR-18). The PDF download (FR-19) comes in a later step;
-                       for now the participant sees the code and can check it on the public page. -->
+                  <!-- A certificate was issued (FR-18). The code links to the public check (FR-20),
+                       and Download PDF makes the certificate as a file (FR-19, certificate-pdf.php). -->
                   Certificate
                   <a href="verify.php?code=<?php echo e($row['verification_code']); ?>"><?php echo e($row['verification_code']); ?></a>
+                  <a href="certificate-pdf.php?registration_id=<?php echo e($row['registration_id']); ?>"
+                     class="btn btn-sm btn-outline-primary ms-2">Download PDF</a>
                 <?php } elseif ($row['status'] === 'registered') { ?>
                   <a href="my-registrations.php?show=<?php echo e($row['registration_id']); ?>">Show QR</a>
                   <?php if ($canCancel === true) { ?>
