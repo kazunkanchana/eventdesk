@@ -76,4 +76,38 @@ class HelpersTest extends TestCase {
         $this->assertFalse($result);
     }
 
+    // csv_safe_value(): text for the CSV export (FR-22), safe against CSV injection
+
+    public function testCsvSafeValueLeavesAnOrdinaryNameAlone() {
+
+        $result = csv_safe_value('Sachini Perera');
+
+        $this->assertSame('Sachini Perera', $result);
+    }
+
+    public function testCsvSafeValuePutsAQuoteBeforeAFormula() {
+
+        $result = csv_safe_value('=HYPERLINK("http://bad.example","Click me")');
+
+        $this->assertSame('\'=HYPERLINK("http://bad.example","Click me")', $result);
+    }
+
+    public function testCsvSafeValueAlsoCatchesPlusMinusAndAt() {
+
+        $plus = csv_safe_value('+94771234567');
+        $minus = csv_safe_value('-1+1');
+        $at = csv_safe_value('@SUM(A1:A9)');
+
+        $this->assertSame("'+94771234567", $plus);
+        $this->assertSame("'-1+1", $minus);
+        $this->assertSame("'@SUM(A1:A9)", $at);
+    }
+
+    public function testCsvSafeValueGivesAnEmptyStringForNull() {
+
+        $result = csv_safe_value(null);
+
+        $this->assertSame('', $result);
+    }
+
 }
