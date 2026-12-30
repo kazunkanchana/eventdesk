@@ -4,7 +4,7 @@
 
 USE eventdesk;
 
--- Organiser accounts only come from here (FR-01: account administration is out of scope).
+-- One organiser and one participant to start with. Make the admin with scripts/create-admin.php.
 -- The .test domain is reserved for testing, so these addresses can never belong to anyone.
 INSERT INTO users (user_id, full_name, email, password_hash, role) VALUES
   (1, 'Nimal Perera',     'organiser@eventdesk.test',   'PASTE_ORGANISER_HASH_HERE',   'organiser'),

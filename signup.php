@@ -1,9 +1,11 @@
 <?php
 // signup.php: create a new account (FR-01).
-// Participants sign up freely. Organisers must also enter the organiser code from the event host.
+// Participants can use their account as soon as they confirm their email address.
+// Organisers must also be approved by the admin (FR-27). This replaced the shared organiser code.
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/mailer.php';
+require_once __DIR__ . '/includes/accounts.php';   // password_problem()
 
 // Someone who is already logged in does not need a new account
 if (current_user() !== null) {
@@ -28,7 +30,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = post_value('password');
     $confirmPassword = post_value('confirm_password');
     $role = post_value('role');
-    $organiserCode = post_value('organiser_code');
 
     // 2. Check each field on the server
     if ($fullName === '') {
@@ -45,29 +46,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['email'] = 'Your email address is too long.';
     }
 
-    if (strlen($password) < 8) {
-        $errors['password'] = 'Your password must be at least 8 characters.';
+    // The password rule is in includes/accounts.php, because the profile and reset pages use it too
+    $problem = password_problem($password);
+    if ($problem !== '') {
+        $errors['password'] = $problem;
     }
 
     if ($confirmPassword !== $password) {
         $errors['confirm_password'] = 'The two passwords do not match.';
     }
 
-    // Never trust the role sent by the browser. It must be exactly one of the two allowed values.
+    // Never trust the role sent by the browser. It must be exactly one of these two values,
+    // so nobody can make themselves an admin by changing the form.
     if ($role !== 'participant' && $role !== 'organiser') {
         $errors['role'] = 'Please choose participant or organiser.';
         $role = 'participant';
     }
 
-    // 3. Organisers must give the correct organiser code
+    // 3. A new organiser starts as pending. The admin approves the account before it can log in.
+    $accountStatus = 'active';
     if ($role === 'organiser') {
-        $config = require __DIR__ . '/config/config.php';
-
-        if ($organiserCode === '') {
-            $errors['organiser_code'] = 'Please enter the organiser code from the event host.';
-        } elseif (password_verify($organiserCode, $config['organiser_code_hash']) === false) {
-            $errors['organiser_code'] = 'The organiser code is not correct.';
-        }
+        $accountStatus = 'pending';
     }
 
     // 4. If there are no errors, save the new user
@@ -75,8 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
         $pdo = db();
-        $sql = 'INSERT INTO users (full_name, email, password_hash, role)
-                VALUES (:full_name, :email, :password_hash, :role)';
+        $sql = 'INSERT INTO users (full_name, email, password_hash, role, account_status)
+                VALUES (:full_name, :email, :password_hash, :role, :account_status)';
 
         try {
             $statement = $pdo->prepare($sql);
@@ -85,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'email' => $email,
                 'password_hash' => $passwordHash,
                 'role' => $role,
+                'account_status' => $accountStatus,
             ));
 
             // The id MySQL gave the new account
@@ -125,6 +125,7 @@ require __DIR__ . '/includes/header.php';
         <h1 class="h4 mb-3">Create an account</h1>
 
         <form method="post" action="signup.php" novalidate>
+          <?php echo csrf_field(); ?>
 
           <!-- Full name -->
           <div class="mb-3">
@@ -187,15 +188,10 @@ require __DIR__ . '/includes/header.php';
             <?php } ?>
           </div>
 
-          <!-- Organiser code (shown only for organisers; never filled back in) -->
-          <div class="mb-3" id="organiser_code_box">
-            <label for="organiser_code" class="form-label">Organiser code</label>
-            <input type="password" id="organiser_code" name="organiser_code" autocomplete="off"
-                   class="form-control <?php if (isset($errors['organiser_code'])) { echo 'is-invalid'; } ?>">
-            <div class="form-text">Given to you by the event host.</div>
-            <?php if (isset($errors['organiser_code'])) { ?>
-              <div class="invalid-feedback"><?php echo e($errors['organiser_code']); ?></div>
-            <?php } ?>
+          <!-- Shown only when Organiser is chosen -->
+          <div class="alert alert-info small" id="organiser_note">
+            Organiser accounts are checked by the event host. After you confirm your email address,
+            we will email you when your account has been approved.
           </div>
 
           <button type="submit" class="btn btn-primary w-100">Sign up</button>
@@ -210,22 +206,22 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <script>
-// Show the organiser code box only when "Organiser" is chosen.
-// This is only for convenience: the server checks the code whatever the browser does.
-function updateCodeBox() {
+// Show the note about approval only when "Organiser" is chosen.
+// This is only information. The server decides the account status, whatever the browser does.
+function updateOrganiserNote() {
     const organiserRadio = document.getElementById('role_organiser');
-    const codeBox = document.getElementById('organiser_code_box');
+    const note = document.getElementById('organiser_note');
 
     if (organiserRadio.checked) {
-        codeBox.style.display = 'block';
+        note.style.display = 'block';
     } else {
-        codeBox.style.display = 'none';
+        note.style.display = 'none';
     }
 }
 
-document.getElementById('role_participant').addEventListener('change', updateCodeBox);
-document.getElementById('role_organiser').addEventListener('change', updateCodeBox);
-updateCodeBox();   // set the right state when the page first loads
+document.getElementById('role_participant').addEventListener('change', updateOrganiserNote);
+document.getElementById('role_organiser').addEventListener('change', updateOrganiserNote);
+updateOrganiserNote();   // set the right state when the page first loads
 </script>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

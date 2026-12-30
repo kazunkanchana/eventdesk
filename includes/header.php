@@ -60,16 +60,22 @@ $user = current_user();   // null when nobody is logged in
           <li class="nav-item"><a class="nav-link" href="event-form.php">New event</a></li>
         <?php } ?>
 
+        <?php if ($user !== null && $user['role'] === 'admin') { ?>
+          <li class="nav-item"><a class="nav-link" href="admin.php">Admin panel</a></li>
+          <li class="nav-item"><a class="nav-link" href="admin-users.php">Users</a></li>
+          <li class="nav-item"><a class="nav-link" href="admin-events.php">All events</a></li>
+        <?php } ?>
+
         <li class="nav-item"><a class="nav-link" href="verify.php">Verify certificate</a></li>
       </ul>
 
       <!-- Right side: who is logged in, or the login and sign-up links -->
-      <ul class="navbar-nav">
+      <ul class="navbar-nav align-items-lg-center">
         <?php if ($user !== null) { ?>
           <li class="nav-item">
-            <span class="navbar-text user-pill me-2">
+            <a class="nav-link user-pill me-2" href="profile.php" title="My profile">
               <?php echo e($user['name']); ?> (<?php echo e($user['role']); ?>)
-            </span>
+            </a>
           </li>
           <li class="nav-item"><a class="nav-link" href="logout.php">Log out</a></li>
         <?php } else { ?>

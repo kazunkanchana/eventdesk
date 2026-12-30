@@ -55,7 +55,7 @@ if ($sessionId > 0) {
 }
 
 // Load the event (for its title and registration deadline), only if it belongs to this organiser
-$statement = $pdo->prepare('SELECT event_id, title, registration_deadline
+$statement = $pdo->prepare('SELECT event_id, title, registration_deadline, status
                             FROM events
                             WHERE event_id = :event_id AND organiser_id = :organiser_id');
 $statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
@@ -63,6 +63,11 @@ $event = $statement->fetch();
 
 if ($event === false) {
     show_not_found('Event not found.');
+}
+
+// The certificates of a completed event depend on its sessions, so they can no longer change
+if ($event['status'] === 'completed') {
+    redirect('organiser-events.php?locked=1');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -191,6 +196,7 @@ if ($sessionId > 0) {
     <div class="card shadow-sm">
       <div class="card-body p-4">
         <form method="post" action="<?php echo e($formAction); ?>" novalidate>
+          <?php echo csrf_field(); ?>
 
           <!-- Session title -->
           <div class="mb-3">

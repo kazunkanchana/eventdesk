@@ -27,6 +27,11 @@ if ($currentUser === null) {
     send_json(401, array('status' => 'not_allowed', 'message' => 'Please log in again.'));
 }
 
+// The same check that protects the pages: the account is still active and the password has not changed
+if (session_user_is_valid() === false) {
+    send_json(401, array('status' => 'not_allowed', 'message' => 'Please log in again.'));
+}
+
 if ($currentUser['role'] !== 'organiser') {
     send_json(403, array('status' => 'not_allowed', 'message' => 'Only organisers can check people in.'));
 }
@@ -42,7 +47,7 @@ if ($sessionId === 0 || $qrToken === '') {
 $pdo = db();
 
 // Find the session, but only if its event belongs to this organiser
-$statement = $pdo->prepare('SELECT s.session_id, s.event_id
+$statement = $pdo->prepare('SELECT s.session_id, s.event_id, e.status
                             FROM sessions s
                             JOIN events e ON e.event_id = s.event_id
                             WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
@@ -51,6 +56,12 @@ $session = $statement->fetch();
 
 if ($session === false) {
     send_json(404, array('status' => 'not_found', 'message' => 'Session not found.'));
+}
+
+// Check-in is only open while the event is published. After it is completed, a late check-in
+// would change the attendance that the certificates were made from.
+if ($session['status'] !== 'published') {
+    send_json(409, array('status' => 'event_closed', 'message' => 'Check-in is closed for this event.'));
 }
 
 // Find the registration with this QR token, but only for the event this session belongs to.

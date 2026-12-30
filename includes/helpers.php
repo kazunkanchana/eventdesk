@@ -104,6 +104,56 @@ function csv_safe_value($value)
     return $value;
 }
 
+// event_status_badge() gives back the Bootstrap colour class for an event's status.
+function event_status_badge($status)
+{
+    if ($status === 'pending') {
+        return 'bg-warning text-dark';
+    }
+    if ($status === 'published') {
+        return 'bg-success';
+    }
+    if ($status === 'completed') {
+        return 'bg-dark';
+    }
+    return 'bg-secondary';   // draft
+}
+
+// csrf_token() gives back this visitor's secret code, and makes one the first time it is needed.
+// CSRF means another website makes your browser send a form to EventDesk while you are logged in.
+// That site cannot read our pages, so it does not know the code and its form is refused.
+function csrf_token()
+{
+    if (isset($_SESSION['csrf_token']) === false) {
+        $randomBytes = random_bytes(32);
+        $_SESSION['csrf_token'] = bin2hex($randomBytes);
+    }
+    return $_SESSION['csrf_token'];
+}
+
+// csrf_field() gives back the hidden field that every POST form needs.
+function csrf_field()
+{
+    return '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">';
+}
+
+// require_csrf_token() stops the script when the code is missing or wrong. init.php calls it.
+function require_csrf_token()
+{
+    $sentToken = post_value('csrf_token');
+
+    // hash_equals() compares two texts and always takes the same time, so the code cannot be
+    // guessed by measuring how quickly the answer comes back
+    if (hash_equals(csrf_token(), $sentToken) === false) {
+        http_response_code(403);
+        $pageTitle = 'Please try again';
+        require __DIR__ . '/header.php';
+        echo '<div class="alert alert-warning">This form has expired. Please go back, reload the page and try again.</div>';
+        require __DIR__ . '/footer.php';
+        exit;
+    }
+}
+
 // show_not_found() shows a "not found" message in the normal layout and stops the script.
 function show_not_found($message)
 {

@@ -198,3 +198,95 @@ function send_verification_email($pdo, $userId)
     }
     return false;
 }
+
+// send_account_email() sends a short email about an account or an event, with one link.
+// The password reset, organiser approval and event approval emails below all use it.
+// $lines is a list of plain sentences. It gives back true if the email was sent.
+function send_account_email($pdo, $userId, $emailType, $subject, $lines, $linkText, $linkPage)
+{
+    // 1. Who to send it to
+    $statement = $pdo->prepare('SELECT full_name, email FROM users WHERE user_id = :user_id');
+    $statement->execute(array('user_id' => $userId));
+    $user = $statement->fetch();
+
+    if ($user === false) {
+        return false;
+    }
+
+    // 2. The settings, and the full address of the link
+    $config = require __DIR__ . '/../config/config.php';
+    $settings = $config['mail'];
+    $link = $settings['site_url'] . '/' . $linkPage;
+
+    // 3. The message, once as HTML and once as plain text
+    $html = '<p>Dear ' . e($user['full_name']) . ',</p>';
+    $text = 'Dear ' . $user['full_name'] . ",\n\n";
+
+    foreach ($lines as $line) {
+        $html = $html . '<p>' . e($line) . '</p>';
+        $text = $text . $line . "\n\n";
+    }
+
+    $html = $html . '<p><a href="' . e($link) . '">' . e($linkText) . '</a></p><p>EventDesk</p>';
+    $text = $text . $linkText . ': ' . $link . "\n";
+
+    // 4. Try to send it, with the same settings as the other emails
+    $status = 'sent';
+    try {
+        $mail = new PHPMailer(true);
+        $mail->isSMTP();
+        $mail->Host = $settings['host'];
+        $mail->Port = $settings['port'];
+        $mail->SMTPAuth = true;
+        $mail->Username = $settings['username'];
+        $mail->Password = $settings['password'];
+        $mail->CharSet = 'UTF-8';
+
+        $mail->setFrom($settings['from_email'], $settings['from_name']);
+        $mail->addAddress($user['email'], $user['full_name']);
+
+        $mail->isHTML(true);
+        $mail->Subject = $subject;
+        $mail->Body = $html;
+        $mail->AltBody = $text;
+
+        $mail->send();
+    } catch (Exception $exception) {
+        $status = 'failed';
+    }
+
+    // 5. Record it in email_log. These emails are not about a registration, so that column is NULL.
+    $statement = $pdo->prepare('INSERT INTO email_log (user_id, registration_id, email_type, status)
+                                VALUES (:user_id, NULL, :email_type, :status)');
+    $statement->execute(array('user_id' => $userId, 'email_type' => $emailType, 'status' => $status));
+
+    if ($status === 'sent') {
+        return true;
+    }
+    return false;
+}
+
+// send_password_reset_email() makes a new random code, saves only its fingerprint, and emails the link (FR-25).
+function send_password_reset_email($pdo, $userId)
+{
+    $randomBytes = random_bytes(32);
+    $token = bin2hex($randomBytes);
+
+    // The database keeps the sha256 fingerprint, not the code. Someone who could read the users table
+    // would still not be able to open the link and take over the account.
+    $tokenHash = hash('sha256', $token);
+    $now = date('Y-m-d H:i:s');
+
+    $statement = $pdo->prepare('UPDATE users
+                                SET reset_token_hash = :token_hash, reset_sent_at = :sent_at
+                                WHERE user_id = :user_id');
+    $statement->execute(array('token_hash' => $tokenHash, 'sent_at' => $now, 'user_id' => $userId));
+
+    $lines = array(
+        'We received a request to reset the password of your EventDesk account.',
+        'The link below works once, for 1 hour. If you did not ask for it, you can ignore this email and your password stays the same.',
+    );
+    $sent = send_account_email($pdo, $userId, 'password_reset', 'Reset your EventDesk password',
+        $lines, 'Choose a new password', 'reset-password.php?token=' . $token);
+    return $sent;
+}

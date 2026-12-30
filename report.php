@@ -94,14 +94,6 @@ if ($event['registered_count'] > 0 && $sessionCount > 0) {   // avoid dividing b
     $attendanceRate = $rate . '%';
 }
 
-// Badge colour for the status
-$badgeClass = 'bg-secondary';
-if ($event['status'] === 'published') {
-    $badgeClass = 'bg-success';
-} elseif ($event['status'] === 'completed') {
-    $badgeClass = 'bg-dark';
-}
-
 $pageTitle = 'Report';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -109,7 +101,7 @@ require __DIR__ . '/includes/header.php';
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <h1 class="h3 mb-0">
     Report: <?php echo e($event['title']); ?>
-    <span class="badge <?php echo $badgeClass; ?> align-middle fs-6"><?php echo e(ucfirst($event['status'])); ?></span>
+    <span class="badge <?php echo event_status_badge($event['status']); ?> align-middle fs-6"><?php echo e(ucfirst($event['status'])); ?></span>
   </h1>
   <div class="d-flex gap-2">
     <!-- FR-22: a plain link, because downloading a file changes nothing in the database -->
@@ -117,6 +109,7 @@ require __DIR__ . '/includes/header.php';
     <?php if ($event['status'] === 'completed') { ?>
       <!-- FR-18: a POST form, because generating certificates changes the database -->
       <form method="post" action="certificates-generate.php" class="d-inline">
+        <?php echo csrf_field(); ?>
         <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
         <button type="submit" class="btn btn-primary">Generate certificates</button>
       </form>
@@ -170,7 +163,7 @@ require __DIR__ . '/includes/header.php';
           <th>Session</th>
           <th>Date</th>
           <th>Checked in</th>
-          <th>Rate</th>
+          <th style="width: 40%;">Rate</th>
         </tr>
       </thead>
       <tbody>
@@ -179,9 +172,11 @@ require __DIR__ . '/includes/header.php';
           <?php
           // This session's check-in rate. Nobody registered means no rate (and no dividing by zero).
           $rate = '-';
+          $barWidth = 0;   // how long the bar in the chart is, from 0 to 100
           if ($event['registered_count'] > 0) {
               $rate = $sessionRow['checked_in'] / $event['registered_count'] * 100;
-              $rate = round($rate) . '%';
+              $barWidth = round($rate);
+              $rate = $barWidth . '%';
           }
 
           $timestamp = strtotime($sessionRow['start_time']);
@@ -191,7 +186,16 @@ require __DIR__ . '/includes/header.php';
             <td><?php echo $number; ?>. <?php echo e($sessionRow['title']); ?></td>
             <td><?php echo e($sessionDay); ?></td>
             <td><?php echo e($sessionRow['checked_in']); ?> / <?php echo e($event['registered_count']); ?></td>
-            <td><?php echo e($rate); ?></td>
+            <td>
+              <!-- One bar per session makes the column a bar chart (FR-24). Bootstrap draws it with CSS. -->
+              <div class="d-flex align-items-center gap-2">
+                <div class="progress flex-grow-1" role="progressbar" aria-label="Attendance rate"
+                     aria-valuenow="<?php echo e($barWidth); ?>" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar" style="width: <?php echo e($barWidth); ?>%"></div>
+                </div>
+                <span class="small"><?php echo e($rate); ?></span>
+              </div>
+            </td>
           </tr>
           <?php $number = $number + 1; ?>
         <?php } ?>
@@ -204,8 +208,7 @@ require __DIR__ . '/includes/header.php';
 <h2 class="h5">Participants</h2>
 <?php if (count($participants) === 0) { ?>
   <div class="alert alert-info small">
-    No participants have registered yet. The figures on this page fill in automatically once
-    registration and check-in are built.
+    No participants have registered yet.
   </div>
 <?php } else { ?>
   <div class="table-responsive">

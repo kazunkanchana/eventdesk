@@ -1,6 +1,6 @@
 <?php
 // event-form.php: create a new event, or edit an existing one (CRUD 1: Create and Update).
-// In edit mode it also lists the event's sessions (CRUD 2: Read) and offers Publish (FR-06).
+// In edit mode it also lists the event's sessions (CRUD 2: Read) and lets the organiser submit it for approval (FR-06, FR-28).
 
 require_once __DIR__ . '/includes/init.php';
 require_role('organiser');
@@ -44,6 +44,11 @@ if ($eventId > 0) {
         echo '<div class="alert alert-warning">Event not found.</div>';
         require __DIR__ . '/includes/footer.php';
         exit;
+    }
+
+    // The certificates of a completed event depend on its sessions and its attendance rule
+    if ($event['status'] === 'completed') {
+        redirect('organiser-events.php?locked=1');
     }
 
     // On the first visit, fill the form with the saved values.
@@ -211,9 +216,20 @@ require __DIR__ . '/includes/header.php';
   <div class="col-lg-8">
     <h1 class="h3 mb-3"><?php echo e($pageTitle); ?></h1>
 
+    <?php if ($eventId > 0 && $event['status'] === 'pending') { ?>
+      <div class="alert alert-info">This event is waiting for the admin's approval.</div>
+    <?php } ?>
+    <?php if ($eventId > 0 && $event['status'] === 'draft' && $event['review_note'] !== null) { ?>
+      <div class="alert alert-warning">
+        The admin sent this event back: <?php echo e($event['review_note']); ?><br>
+        Please make the change and submit it again.
+      </div>
+    <?php } ?>
+
     <div class="card shadow-sm mb-4">
       <div class="card-body p-4">
         <form method="post" action="event-form.php<?php if ($eventId > 0) { echo '?id=' . e($eventId); } ?>" novalidate>
+          <?php echo csrf_field(); ?>
 
           <!-- Title -->
           <div class="mb-3">
@@ -318,7 +334,7 @@ require __DIR__ . '/includes/header.php';
           <?php } ?>
 
           <?php if (count($sessions) === 0) { ?>
-            <p class="text-muted mb-0">No sessions yet. An event needs at least one session before it can be published.</p>
+            <p class="text-muted mb-0">No sessions yet. An event needs at least one session before it can be submitted.</p>
           <?php } else { ?>
             <table class="table align-middle mb-0">
               <thead class="table-light">
@@ -339,6 +355,7 @@ require __DIR__ . '/includes/header.php';
                       <a href="session-form.php?id=<?php echo e($sessionRow['session_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
                       <form method="post" action="session-delete.php" class="d-inline"
                             onsubmit="return confirm('Delete this session?');">
+                        <?php echo csrf_field(); ?>
                         <input type="hidden" name="session_id" value="<?php echo e($sessionRow['session_id']); ?>">
                         <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                       </form>
@@ -349,12 +366,13 @@ require __DIR__ . '/includes/header.php';
             </table>
           <?php } ?>
 
-          <!-- Publish (FR-06): only for a draft that has at least one session -->
+          <!-- Submit for approval (FR-28): only for a draft that has at least one session -->
           <?php if ($event['status'] === 'draft' && count($sessions) > 0) { ?>
             <form method="post" action="event-publish.php" class="mt-3"
-                  onsubmit="return confirm('Publish this event? Participants will be able to see it and register.');">
+                  onsubmit="return confirm('Submit this event? The admin will check it before participants can see it.');">
+              <?php echo csrf_field(); ?>
               <input type="hidden" name="event_id" value="<?php echo e($eventId); ?>">
-              <button type="submit" class="btn btn-success">Publish event</button>
+              <button type="submit" class="btn btn-success">Submit for approval</button>
             </form>
           <?php } ?>
 

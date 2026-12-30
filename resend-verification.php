@@ -62,6 +62,7 @@ require __DIR__ . '/includes/header.php';
           <?php } ?>
 
           <form method="post" action="resend-verification.php" novalidate>
+            <?php echo csrf_field(); ?>
             <div class="mb-3">
               <label for="email" class="form-label">Email address</label>
               <input type="email" id="email" name="email" class="form-control"

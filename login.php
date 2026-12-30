@@ -2,6 +2,7 @@
 // login.php: log in with email and password (FR-02).
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/accounts.php';   // account_status_problem()
 
 // Someone who is already logged in does not need to log in again
 if (current_user() !== null) {
@@ -30,7 +31,16 @@ if (isset($_GET['email_failed'])) {
     $message = 'Your account has been created, but the confirmation email could not be sent. Please use "Send a new link" below the form.';
 }
 
+if (isset($_GET['password_reset'])) {
+    $message = 'Your new password has been saved. Please log in with it.';
+}
+if (isset($_GET['session_ended'])) {
+    $error = 'Your session has ended, because your account or password has changed. Please log in again.';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $error = '';
+
 
     // Read the form. post_value() reads one field; trim() removes spaces at the start and end.
     // The password is not trimmed, because a space can be part of a password.
@@ -43,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         // Find the account with this email (a prepared statement, as in sign-up)
         $pdo = db();
-        $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role, email_verified_at
+        $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role, email_verified_at,
+                                           account_status, password_version
                                     FROM users
                                     WHERE email = :email');
         $statement->execute(array('email' => $email));
@@ -56,10 +67,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $passwordIsCorrect = password_verify($password, $account['password_hash']);
         }
 
+        // May this account be used? '' means yes. The answer is only shown after the right password,
+        // so a stranger cannot find out the state of someone else's account.
+        $statusProblem = '';
+        if ($account !== false) {
+            $statusProblem = account_status_problem($account['account_status']);
+        }
+
         if ($passwordIsCorrect === true && $account['email_verified_at'] === null) {
             // Right password, but the email address has not been confirmed yet
             $error = 'Please confirm your email address first, using the link in the email we sent you.';
             $showResendLink = true;
+
+        } elseif ($passwordIsCorrect === true && $statusProblem !== '') {
+            // Right password, but the organiser is not approved yet, or the account is switched off
+            $error = $statusProblem;
 
         } elseif ($passwordIsCorrect === true) {
 
@@ -70,11 +92,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'id' => $account['user_id'],
                 'name' => $account['full_name'],
                 'role' => $account['role'],
+                'password_version' => (int) $account['password_version'],   // checked on every page by auth.php
             );
 
             // Send each role to its own starting page
             if ($account['role'] === 'organiser') {
                 redirect('organiser-events.php');
+            } elseif ($account['role'] === 'admin') {
+                redirect('admin.php');
             } else {
                 redirect('index.php');
             }
@@ -110,6 +135,7 @@ require __DIR__ . '/includes/header.php';
         <?php } ?>
 
         <form method="post" action="login.php" novalidate>
+          <?php echo csrf_field(); ?>
           <div class="mb-3">
             <label for="email" class="form-label">Email address</label>
             <input type="email" id="email" name="email" class="form-control"
@@ -120,6 +146,7 @@ require __DIR__ . '/includes/header.php';
             <label for="password" class="form-label">Password</label>
             <input type="password" id="password" name="password" class="form-control"
                    autocomplete="current-password">
+            <div class="form-text"><a href="forgot-password.php">Forgot your password?</a></div>
           </div>
 
           <button type="submit" class="btn btn-primary w-100">Log in</button>
