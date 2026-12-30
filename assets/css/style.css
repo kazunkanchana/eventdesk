@@ -167,6 +167,32 @@ h1, h2, h3, .h1, .h2, .h3, .h4, .h5 {
   font-weight: 600;
 }
 
+/* Headings that sort the table. The arrow shows the column and the order used now. */
+.sort-link {
+  white-space: nowrap;   /* keeps the arrow beside the word */
+  color: inherit;
+  text-decoration: none;
+}
+
+.sort-link:hover {
+  text-decoration: underline;
+}
+
+.sort-link::after {
+  content: " \2195";   /* an arrow up and down: this column can be sorted */
+  opacity: 0.4;
+}
+
+.sort-link.sorted-asc::after {
+  content: " \2191";   /* arrow up */
+  opacity: 1;
+}
+
+.sort-link.sorted-desc::after {
+  content: " \2193";   /* arrow down */
+  opacity: 1;
+}
+
 .progress {
   --bs-progress-bar-bg: var(--ed-green);
   height: 0.6rem;

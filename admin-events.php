@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/paging.php';
+require_once __DIR__ . '/includes/sorting.php';      // current_sort(), show_sort_link()
 require_role('admin');
 
 $pdo = db();
@@ -50,7 +51,17 @@ $perPage = 50;
 $pages = page_count($total, $perPage);
 $page = current_page($pages);
 $offset = ($page - 1) * $perPage;
-$sql = $sql . $where . ' ORDER BY e.created_at DESC, e.event_id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset;
+
+// The headings people can click to sort this list. Without a click, the newest event comes first.
+$sort = current_sort(array(
+    'created' => 'e.created_at',
+    'title' => 'e.title',
+    'organiser' => 'u.full_name',
+    'first' => 'first_session',
+    'registered' => 'registered_count',
+    'status' => 'e.status',
+), 'created', 'desc');
+$sql = $sql . $where . ' ORDER BY ' . $sort['sql'] . ', e.event_id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset;
 
 $statement = $pdo->prepare($sql);
 $statement->execute($params);
@@ -84,13 +95,14 @@ require __DIR__ . '/includes/header.php';
     <table class="table table-stack table-hover align-middle bg-white">
       <thead class="table-light">
         <tr>
-          <th>Event</th>
-          <th>Organiser</th>
-          <th>First session</th>
-          <th class="text-center">Registered</th>
+          <?php $listParams = array('q' => $search, 'status' => $statusFilter); ?>
+          <th><?php show_sort_link('admin-events.php', $listParams, $sort, 'title', 'Event'); ?></th>
+          <th><?php show_sort_link('admin-events.php', $listParams, $sort, 'organiser', 'Organiser'); ?></th>
+          <th><?php show_sort_link('admin-events.php', $listParams, $sort, 'first', 'First session'); ?></th>
+          <th class="text-center"><?php show_sort_link('admin-events.php', $listParams, $sort, 'registered', 'Registered'); ?></th>
           <th class="text-center">Attended</th>
           <th class="text-center">Certificates</th>
-          <th>Status</th>
+          <th><?php show_sort_link('admin-events.php', $listParams, $sort, 'status', 'Status'); ?></th>
           <th class="text-end">Action</th>
         </tr>
       </thead>
@@ -119,7 +131,7 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
-  <?php show_page_links('admin-events.php', array('status' => $statusFilter, 'q' => $search), $page, $pages); ?>
+  <?php show_page_links('admin-events.php', array('status' => $statusFilter, 'q' => $search, 'sort' => $sort['name'], 'dir' => $sort['direction']), $page, $pages); ?>
 <?php } ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
