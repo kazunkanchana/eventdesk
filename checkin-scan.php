@@ -58,9 +58,10 @@ if ($session === false) {
     send_json(404, array('status' => 'not_found', 'message' => 'Session not found.'));
 }
 
-// Check-in is only open while the event is published. After it is completed, a late check-in
-// would change the attendance that the certificates were made from.
-if ($session['status'] !== 'published') {
+// Check-in is open while the event is published. It also stays open while a change waits for the admin
+// (pending), so correcting a room number on the morning of the event does not close the door.
+// After the event is completed, a late check-in would change the attendance behind the certificates.
+if ($session['status'] !== 'published' && $session['status'] !== 'pending') {
     send_json(409, array('status' => 'event_closed', 'message' => 'Check-in is closed for this event.'));
 }
 

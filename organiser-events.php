@@ -16,11 +16,15 @@ if (isset($_GET['created'])) {
 if (isset($_GET['updated'])) {
     $message = 'Your changes have been saved.';
 }
+if (isset($_GET['resubmitted'])) {
+    $message = 'Your changes have been saved. The event has gone back to the admin, and it returns to the Events page when it is approved again.';
+    $messageType = 'info';
+}
 if (isset($_GET['deleted'])) {
     $message = 'The draft event and its sessions have been deleted.';
 }
 if (isset($_GET['not_deleted'])) {
-    $message = 'That event could not be deleted. Only your own draft events can be deleted.';
+    $message = 'That event could not be deleted. Only your own draft events that nobody has registered for can be deleted.';
     $messageType = 'warning';
 }
 if (isset($_GET['submitted'])) {
@@ -46,7 +50,8 @@ if (isset($_GET['not_completed'])) {
 $pdo = db();
 $sql = 'SELECT e.event_id, e.title, e.venue, e.capacity, e.status, e.review_note,
                COUNT(s.session_id) AS session_count,
-               MIN(s.start_time) AS first_session
+               MIN(s.start_time) AS first_session,
+               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id) AS registration_count
         FROM events e
         LEFT JOIN sessions s ON s.event_id = e.event_id
         WHERE e.organiser_id = :organiser_id
@@ -108,7 +113,7 @@ require __DIR__ . '/includes/header.php';
               <?php if ($event['status'] !== 'completed') { ?>
                 <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
               <?php } ?>
-              <?php if ($event['status'] === 'published') { ?>
+              <?php if ($event['status'] === 'published' || $event['status'] === 'pending') { ?>
                 <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
               <?php } ?>
               <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Report</a>
@@ -121,7 +126,7 @@ require __DIR__ . '/includes/header.php';
                     <button type="submit" class="btn btn-sm btn-outline-dark">Complete</button>
                 </form>
                 <?php } ?>
-                <?php if ($event['status'] === 'draft') { ?>
+                <?php if ($event['status'] === 'draft' && (int) $event['registration_count'] === 0) { ?>
                 <form method="post" action="event-delete.php" class="d-inline"
                         onsubmit="return confirm('Delete this draft event and its sessions? This cannot be undone.');">
                   <?php echo csrf_field(); ?>

@@ -130,14 +130,19 @@ require __DIR__ . '/includes/header.php';
             // Dates written as 2026-12-28 17:00:00 can be compared as text, because the largest unit comes first.
             $canCancel = false;
             if ($row['status'] === 'registered'
-                && $row['event_status'] === 'published'
+                && $row['event_status'] !== 'completed'
                 && $row['registration_deadline'] > $now
                 && (int) $row['attended'] === 0) {
                 $canCancel = true;
             }
             ?>
             <tr>
-              <td><?php echo e($row['title']); ?></td>
+              <td>
+                <?php echo e($row['title']); ?>
+                <?php if ($row['event_status'] === 'pending' || $row['event_status'] === 'draft') { ?>
+                  <div class="text-muted">The organiser is updating this event. Your place is kept.</div>
+                <?php } ?>
+              </td>
               <td><?php echo e(format_datetime($row['first_session'])); ?></td>
               <td><span class="badge <?php echo $badgeClass; ?>"><?php echo e($statusLabel); ?></span></td>
               <td><?php echo e($row['attended']); ?> of <?php echo e($row['session_count']); ?></td>

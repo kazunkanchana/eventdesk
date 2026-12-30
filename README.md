@@ -25,6 +25,7 @@ EventDesk is a web application for registering people for events and recording t
    - `04_seed.sql`: replace the `PASTE_..._HASH` placeholders with password hashes first (see below)
    - `05_email_verification.sql`
    - `06_admin_accounts.sql`
+   - `07_event_changes.sql`
 5. Copy `config/config.example.php` to `config/config.php` and fill in the app account's password and the mail settings (a free Mailtrap sandbox works).
 6. Start Apache in the XAMPP Control Panel and open http://localhost/eventdesk.
 7. Make the first admin account. In the project folder, run:
