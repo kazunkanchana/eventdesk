@@ -12,3 +12,6 @@
 
 # Results PHPUnit saves between runs, not part of the project
 /.phpunit.result.cache
+
+# Output of the reminder script, written on each run by scripts/run-reminders.bat
+/scripts/logs/
