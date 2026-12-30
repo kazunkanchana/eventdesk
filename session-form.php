@@ -4,6 +4,7 @@
 //   session-form.php?id=7         edits session 7
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/events.php';   // record_event_change()
 require_role('organiser');
 
 $currentUser = current_user();
@@ -163,6 +164,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'start_time' => $startText,
                 'end_time' => $endText,
             ));
+        }
+
+        // An approved event goes back to the admin when its sessions change (FR-29)
+        $times = ' (' . format_datetime($startText) . ' to ' . format_datetime($endText) . ')';
+        if ($sessionId === 0) {
+            record_event_change($pdo, $eventId, 'New session: "' . $title . '"' . $times);
+        } elseif ($existing['title'] !== $title || $existing['start_time'] !== $startText || $existing['end_time'] !== $endText) {
+            record_event_change($pdo, $eventId, 'Session "' . $existing['title'] . '" is now "' . $title . '"' . $times);
         }
 
         // Back to the event editor, where the Sessions list shows the change

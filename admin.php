@@ -40,7 +40,7 @@ $statement->execute();
 $pendingOrganisers = $statement->fetchAll();
 
 // Events that organisers have submitted
-$statement = $pdo->prepare("SELECT e.event_id, e.title, e.venue, e.capacity, u.full_name,
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.venue, e.capacity, e.change_note, u.full_name,
                                    (SELECT COUNT(*) FROM sessions s WHERE s.event_id = e.event_id) AS session_count,
                                    (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session
                             FROM events e
@@ -144,7 +144,13 @@ require __DIR__ . '/includes/header.php';
       <tbody>
         <?php foreach ($pendingEvents as $event) { ?>
           <tr>
-            <td><?php echo e($event['title']); ?><div class="small text-muted"><?php echo e($event['venue']); ?></div></td>
+            <td>
+              <?php echo e($event['title']); ?>
+              <?php if ($event['change_note'] !== null) { ?>
+                <span class="badge bg-info text-dark">Changed after approval</span>
+              <?php } ?>
+              <div class="small text-muted"><?php echo e($event['venue']); ?></div>
+            </td>
             <td><?php echo e($event['full_name']); ?></td>
             <td><?php echo e(format_datetime($event['first_session'])); ?></td>
             <td class="text-center"><?php echo e($event['session_count']); ?></td>

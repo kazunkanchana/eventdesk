@@ -3,6 +3,7 @@
 // In edit mode it also lists the event's sessions (CRUD 2: Read) and lets the organiser submit it for approval (FR-06, FR-28).
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/events.php';   // event_changes(), record_event_change()
 require_role('organiser');
 
 $currentUser = current_user();
@@ -90,6 +91,11 @@ if (isset($_GET['session_not_deleted'])) {
     $sessionMessageType = 'warning';
 }
 
+if (isset($_GET['last_session'])) {
+    $sessionMessage = 'This is the only session, so it cannot be deleted. Add another session first, or edit this one.';
+    $sessionMessageType = 'warning';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 1. Read the form. post_value() reads one field; trim() removes spaces at the start and end.
@@ -137,11 +143,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $deadlineDate = parse_datetime_local($deadline);
     $now = new DateTime();   // the current date and time
 
+    // A deadline that has passed is fine if the organiser did not touch it. Otherwise nobody could
+    // correct the venue of an event after its registration has closed.
+    $deadlineIsUnchanged = false;
+    if ($eventId > 0 && $deadlineDate !== false) {
+        if ($deadlineDate->format('Y-m-d H:i:s') === $event['registration_deadline']) {
+            $deadlineIsUnchanged = true;
+        }
+    }
+
     if ($deadline === '') {
         $errors['registration_deadline'] = 'Please choose the registration deadline.';
     } elseif ($deadlineDate === false) {
         $errors['registration_deadline'] = 'Please choose a valid date and time.';
-    } elseif ($deadlineDate <= $now) {
+    } elseif ($deadlineDate <= $now && $deadlineIsUnchanged === false) {
         $errors['registration_deadline'] = 'The registration deadline must be in the future.';
     }
 
@@ -178,6 +193,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'organiser_id' => $currentUser['id'],
             ));
 
+            // An approved event goes back to the admin, but only if something is really different (FR-29)
+            $newValues = array(
+                'title' => $title,
+                'description' => $description,
+                'venue' => $venue,
+                'capacity' => $capacityNumber,
+                'registration_deadline' => $deadlineText,
+                'min_attendance_pct' => $attendancePct,
+            );
+            $changes = event_changes($event, $newValues);   // $event still holds the old values
+            foreach ($changes as $change) {
+                record_event_change($pdo, $eventId, $change);
+            }
+
+            if ($event['status'] === 'published' && count($changes) > 0) {
+                redirect('organiser-events.php?resubmitted=1');
+            }
             redirect('organiser-events.php?updated=1');
 
         } else {
@@ -216,6 +248,12 @@ require __DIR__ . '/includes/header.php';
   <div class="col-lg-8">
     <h1 class="h3 mb-3"><?php echo e($pageTitle); ?></h1>
 
+    <?php if ($eventId > 0 && $event['status'] === 'published') { ?>
+      <div class="alert alert-warning">
+        This event is published. If you change the event or its sessions, it goes back to the admin and
+        leaves the Events page until it is approved again. People who are already registered keep their place.
+      </div>
+    <?php } ?>
     <?php if ($eventId > 0 && $event['status'] === 'pending') { ?>
       <div class="alert alert-info">This event is waiting for the admin's approval.</div>
     <?php } ?>

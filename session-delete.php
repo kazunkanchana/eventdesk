@@ -2,6 +2,7 @@
 // session-delete.php: delete one session (CRUD 2: Delete). POST only, owner only.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/events.php';   // record_event_change()
 require_role('organiser');
 
 // Deleting only ever happens from the form button (POST), never from a link
@@ -14,7 +15,8 @@ $sessionId = (int) post_value('session_id');
 $pdo = db();
 
 // Find the session's event, but only if this organiser owns it
-$statement = $pdo->prepare('SELECT s.event_id, e.status
+$statement = $pdo->prepare('SELECT s.event_id, s.title, e.status,
+                                   (SELECT COUNT(*) FROM sessions x WHERE x.event_id = e.event_id) AS session_count
                             FROM sessions s
                             JOIN events e ON e.event_id = s.event_id
                             WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
@@ -32,9 +34,19 @@ if ($found['status'] === 'completed') {
     redirect('organiser-events.php?locked=1');
 }
 
+// Only a draft may be without sessions. An event that is published or waiting for approval
+// always keeps at least one, or there would be nothing to attend.
+$sessionCount = (int) $found['session_count'];
+if ($found['status'] !== 'draft' && $sessionCount === 1) {
+    redirect('event-form.php?id=' . $eventId . '&last_session=1');
+}
+
 try {
     $statement = $pdo->prepare('DELETE FROM sessions WHERE session_id = :session_id');
     $statement->execute(array('session_id' => $sessionId));
+
+    // An approved event goes back to the admin when its sessions change (FR-29)
+    record_event_change($pdo, $eventId, 'Session deleted: "' . $found['title'] . '"');
     redirect('event-form.php?id=' . $eventId . '&session_deleted=1');
 
 } catch (PDOException $exception) {

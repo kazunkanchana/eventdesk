@@ -58,7 +58,7 @@ require __DIR__ . '/includes/header.php';
     <h1 class="h3 mb-1">Check-in</h1>
     <p class="text-muted small mb-3"><?php echo e($event['title']); ?></p>
 
-    <?php if ($event['status'] !== 'published') { ?>
+    <?php if ($event['status'] !== 'published' && $event['status'] !== 'pending') { ?>
 
       <div class="alert alert-warning">Check-in is only open for a published event.</div>
 
