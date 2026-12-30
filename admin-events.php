@@ -81,7 +81,7 @@ require __DIR__ . '/includes/header.php';
   <div class="alert alert-info">No events match.</div>
 <?php } else { ?>
   <div class="table-responsive">
-    <table class="table table-hover align-middle bg-white">
+    <table class="table table-stack table-hover align-middle bg-white">
       <thead class="table-light">
         <tr>
           <th>Event</th>

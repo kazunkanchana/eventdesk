@@ -46,7 +46,7 @@ if ($statement->rowCount() === 1) {
     $title = $statement->fetchColumn();
     log_activity($pdo, $currentUser['id'], 'Event completed', '"' . $title . '"');
 
-    redirect('organiser-events.php?completed=1');
+    redirect('report.php?event_id=' . $eventId . '&completed=1');
 } else {
     redirect('organiser-events.php?not_completed=1');
 }

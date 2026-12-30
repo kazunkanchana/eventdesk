@@ -81,7 +81,7 @@ require __DIR__ . '/includes/header.php';
     <p class="text-muted">This person has not registered for any event.</p>
   <?php } else { ?>
     <div class="table-responsive mb-4">
-      <table class="table align-middle bg-white">
+      <table class="table table-stack align-middle bg-white">
         <thead class="table-light">
           <tr>
             <th>Event</th>
@@ -122,7 +122,7 @@ require __DIR__ . '/includes/header.php';
     <p class="text-muted">This organiser has not created any events.</p>
   <?php } else { ?>
     <div class="table-responsive mb-4">
-      <table class="table align-middle bg-white">
+      <table class="table table-stack align-middle bg-white">
         <thead class="table-light">
           <tr>
             <th>Event</th>

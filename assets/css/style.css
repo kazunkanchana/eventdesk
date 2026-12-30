@@ -93,6 +93,13 @@ h1, h2, h3, .h1, .h2, .h3, .h4, .h5 {
   color: #ffffff;
 }
 
+/* The page you are on now. header.php adds the "active" class. */
+.site-nav .nav-link.active {
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 #ffffff;   /* a white line under the text */
+}
+
 .site-nav .user-pill {
   background-color: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
@@ -165,10 +172,11 @@ h1, h2, h3, .h1, .h2, .h3, .h4, .h5 {
   height: 0.6rem;
 }
 
-/* 6. Banner strip on the event details page (event.php). A plain gradient, no picture. */
+/* 6. Banner at the top of the event details page (event.php): a plain gradient with the title on it */
 .event-banner {
-  height: 120px;
+  padding: 2rem 1.5rem;
   border-radius: 0.85rem;
+  color: #ffffff;
   background: linear-gradient(135deg, var(--ed-green-dark), var(--ed-green));
 }
 
@@ -178,4 +186,59 @@ h1, h2, h3, .h1, .h2, .h3, .h4, .h5 {
   border-top: 1px solid #e3ece6;
   color: #5b6b61;
   font-size: 0.875rem;
+}
+
+/* 8. Check-in page. The scanner library draws its own plain buttons, so give them our look. */
+#reader button {
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: #ffffff;
+  background-color: var(--ed-green);
+}
+
+/* 9. Keyboard users move through a page with the Tab key. This shows clearly where they are. */
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #f0ad4e;
+  outline-offset: 2px;
+}
+
+/* 10. Wide tables on a phone.
+   A media query uses its rules only when the screen is narrow enough. On a screen up to 767px wide,
+   each table row becomes a card, with one line for each cell, so no button is hidden at the side.
+   tables.js copies the column headings into data-label, and ::before prints them in front of the value. */
+@media (max-width: 767px) {
+  .table-stack thead {
+    display: none;
+  }
+
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-stack tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.25rem;
+    border: 1px solid #e3ece6;
+    border-radius: 0.85rem;
+    background-color: #ffffff;
+  }
+
+  .table-stack td {
+    padding: 0.25rem 0.75rem;
+    border: 0;
+    text-align: left !important;   /* overrides Bootstrap's text-center and text-end */
+    background-color: transparent;
+  }
+
+  .table-stack td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--ed-green-dark);
+  }
 }

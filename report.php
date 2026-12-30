@@ -36,7 +36,11 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title, e.description, e.venue, 
                                      WHERE r.event_id = e.event_id AND r.status = 'cancelled') AS cancelled_count,
                                    (SELECT COUNT(*) FROM certificates c
                                      JOIN registrations r ON r.registration_id = c.registration_id
-                                     WHERE r.event_id = e.event_id) AS certificate_count
+                                     WHERE r.event_id = e.event_id) AS certificate_count,
+                                   (SELECT COUNT(*) FROM attendance a
+                                     JOIN sessions s ON s.session_id = a.session_id
+                                     WHERE s.event_id = e.event_id) AS checkin_count,
+                                   (SELECT MAX(s.end_time) FROM sessions s WHERE s.event_id = e.event_id) AS last_end
                             FROM events e
                             JOIN users o ON o.user_id = e.organiser_id
                             WHERE e.event_id = :event_id" . $ownerRule);
@@ -127,6 +131,9 @@ if (isset($_GET['issued'])) {
         $message = $message . ' Did not meet the attendance rule: ' . $notQualified . '.';
     }
 }
+if (isset($_GET['completed'])) {
+    $message = 'The event is now completed. Check-in is closed.';
+}
 if (isset($_GET['not_generated'])) {
     $message = 'Certificates can only be generated for your own events after they are marked as completed.';
     $messageType = 'warning';
@@ -154,6 +161,46 @@ if ($currentUser['role'] === 'admin') {
     $backPage = 'admin-events.php';
     $backText = 'Back to All events';
     $isOrganiser = false;
+}
+
+// Which of the last three buttons the organiser gets. These rules are only for display. The real checks
+// are in event-complete.php, event-cancel.php and event-delete.php, on the server.
+$everRegistered = $event['registered_count'] + $event['cancelled_count'];
+$canComplete = false;
+$canCancel = false;
+$canDelete = false;
+if ($isOrganiser) {
+    if ($event['status'] === 'published' && $event['last_end'] !== null && $event['last_end'] <= date('Y-m-d H:i:s')) {
+        $canComplete = true;
+    }
+    // Cancel is for an event that people know about: it is published, it waits for approval, or it is a
+    // draft again with people registered. Any other draft can simply be deleted.
+    if ((int) $event['checkin_count'] === 0) {
+        if ($event['status'] === 'published' || $event['status'] === 'pending') {
+            $canCancel = true;
+        } elseif ($event['status'] === 'draft' && $everRegistered > 0) {
+            $canCancel = true;
+        }
+    }
+    if ($event['status'] === 'draft' && $everRegistered === 0) {
+        $canDelete = true;
+    }
+}
+
+// What the organiser should do next, in one sentence
+$nextStep = '';
+if ($isOrganiser) {
+    if ($event['status'] === 'draft') {
+        $nextStep = 'Open Edit to check the event and submit it for approval.';
+    } elseif ($event['status'] === 'pending') {
+        $nextStep = 'The admin is checking this event. You will get an email with the decision.';
+    } elseif ($canComplete) {
+        $nextStep = 'The last session is over. Complete the event, and then generate the certificates.';
+    } elseif ($event['status'] === 'published') {
+        $nextStep = 'On the day of each session, open Check-in. You can complete the event when the last session is over.';
+    } elseif ($event['status'] === 'completed' && (int) $event['certificate_count'] === 0) {
+        $nextStep = 'Generate the certificates. Everyone who meets the attendance rule gets one.';
+    }
 }
 
 $pageTitle = $event['title'];
@@ -186,14 +233,36 @@ require __DIR__ . '/includes/header.php';
         <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
         <button type="submit" class="btn btn-primary">Generate certificates</button>
       </form>
-    <?php } elseif ($isOrganiser) { ?>
-      <button type="button" class="btn btn-primary" disabled title="Mark the event as completed first">Generate certificates</button>
+    <?php } ?>
+    <?php if ($canComplete) { ?>
+      <!-- Complete (FR-06): event-complete.php checks again that the last session has ended -->
+      <form method="post" action="event-complete.php" class="d-inline"
+            onsubmit="return confirm('Mark this event as completed? Check-in closes and certificates can then be generated.');">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
+        <button type="submit" class="btn btn-primary">Complete</button>
+      </form>
+    <?php } ?>
+    <?php if ($canCancel) { ?>
+      <a href="event-cancel.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-danger">Cancel event</a>
+    <?php } ?>
+    <?php if ($canDelete) { ?>
+      <form method="post" action="event-delete.php" class="d-inline"
+            onsubmit="return confirm('Delete this draft event and its sessions? This cannot be undone.');">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
+        <button type="submit" class="btn btn-outline-danger">Delete</button>
+      </form>
     <?php } ?>
   </div>
 </div>
 
 <?php if ($message !== '') { ?>
   <div class="alert alert-<?php echo $messageType; ?>"><?php echo e($message); ?></div>
+<?php } ?>
+
+<?php if ($nextStep !== '') { ?>
+  <div class="alert alert-info"><strong>Next step:</strong> <?php echo e($nextStep); ?></div>
 <?php } ?>
 
 <?php if ($event['status'] === 'cancelled') { ?>
@@ -251,7 +320,7 @@ require __DIR__ . '/includes/header.php';
   <p class="text-muted">This event has no sessions yet.</p>
 <?php } else { ?>
   <div class="table-responsive mb-4">
-    <table class="table table-bordered bg-white align-middle">
+    <table class="table table-stack table-bordered bg-white align-middle">
       <thead class="table-light">
         <tr>
           <th>Session</th>
@@ -330,7 +399,7 @@ require __DIR__ . '/includes/header.php';
   </div>
 <?php } else { ?>
   <div class="table-responsive">
-    <table class="table table-bordered bg-white align-middle">
+    <table class="table table-stack table-bordered bg-white align-middle">
       <thead class="table-light">
         <tr>
           <th>Name</th>

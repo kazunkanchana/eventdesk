@@ -47,9 +47,6 @@ if (isset($_GET['locked'])) {
     $message = 'A completed or cancelled event can no longer be changed.';
     $messageType = 'warning';
 }
-if (isset($_GET['completed'])) {
-    $message = 'The event is now completed. Open it to generate the certificates.';
-}
 if (isset($_GET['not_completed'])) {
     $message = 'That event could not be completed. Only your own published events can be completed, after their last session has ended.';
     $messageType = 'warning';
@@ -65,17 +62,13 @@ $pages = page_count($total, $perPage);
 $page = current_page($pages);
 $offset = ($page - 1) * $perPage;
 
-// The events of this page, with their sessions, first session time, registrations and check-ins.
-// registration_count has everyone who ever registered, registered_count leaves out those who cancelled.
+// The events of this page, with their sessions, first session time and registrations (without those who
+// cancelled). Complete, Cancel and Delete are on the event's own page, report.php.
 $sql = "SELECT e.event_id, e.title, e.venue, e.capacity, e.status, e.review_note,
                COUNT(s.session_id) AS session_count,
                MIN(s.start_time) AS first_session,
-               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id) AS registration_count,
                (SELECT COUNT(*) FROM registrations r
-                 WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count,
-               (SELECT COUNT(*) FROM attendance a
-                 JOIN sessions x ON x.session_id = a.session_id
-                 WHERE x.event_id = e.event_id) AS checkin_count
+                 WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
         FROM events e
         LEFT JOIN sessions s ON s.event_id = e.event_id
         WHERE e.organiser_id = :organiser_id
@@ -107,8 +100,10 @@ require __DIR__ . '/includes/header.php';
 
 <?php } else { ?>
 
+  <p class="text-muted">Open an event with View to see who registered, complete it, cancel it or issue certificates.</p>
+
   <div class="table-responsive">
-    <table class="table table-hover align-middle bg-white">
+    <table class="table table-stack table-hover align-middle bg-white">
       <thead class="table-light">
         <tr>
           <th>Title</th>
@@ -137,7 +132,7 @@ require __DIR__ . '/includes/header.php';
                 <?php echo e($event['registered_count']); ?> / <?php echo e($event['capacity']); ?></a>
             </td>
             <td><span class="badge <?php echo event_status_badge($event['status']); ?>"><?php echo e(ucfirst($event['status'])); ?></span></td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-primary">View</a>
               <?php if ($event['status'] !== 'completed' && $event['status'] !== 'cancelled') { ?>
                 <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
@@ -145,38 +140,6 @@ require __DIR__ . '/includes/header.php';
               <?php if ($event['status'] === 'published' || $event['status'] === 'pending') { ?>
                 <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
               <?php } ?>
-                <?php if ($event['status'] === 'published') { ?>
-                <!-- Complete (FR-06): event-complete.php checks again that the last session has ended -->
-                <form method="post" action="event-complete.php" class="d-inline"
-                        onsubmit="return confirm('Mark this event as completed? Check-in closes and certificates can then be generated.');">
-                  <?php echo csrf_field(); ?>
-                    <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
-                    <button type="submit" class="btn btn-sm btn-outline-dark">Complete</button>
-                </form>
-                <?php } ?>
-                <?php
-                // Cancel is for an event that people know about: it is published, it waits for approval,
-                // or it is a draft again with people registered. Any other draft can simply be deleted.
-                $canCancel = false;
-                if ((int) $event['checkin_count'] === 0) {
-                    if ($event['status'] === 'published' || $event['status'] === 'pending') {
-                        $canCancel = true;
-                    } elseif ($event['status'] === 'draft' && (int) $event['registration_count'] > 0) {
-                        $canCancel = true;
-                    }
-                }
-                ?>
-                <?php if ($canCancel === true) { ?>
-                <a href="event-cancel.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-danger">Cancel event</a>
-                <?php } ?>
-                <?php if ($event['status'] === 'draft' && (int) $event['registration_count'] === 0) { ?>
-                <form method="post" action="event-delete.php" class="d-inline"
-                        onsubmit="return confirm('Delete this draft event and its sessions? This cannot be undone.');">
-                  <?php echo csrf_field(); ?>
-                    <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
-                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                </form>
-                <?php } ?>
             </td>
           </tr>
         <?php } ?>
