@@ -22,7 +22,7 @@ $now = date('Y-m-d H:i:s');
 // - user_id: only the participant's own registration. The id comes from the browser, so without this
 //   line anyone could change the hidden field and cancel another person's registration.
 // - status: it is still registered (not cancelled already)
-// - EXISTS: the event is not completed and its registration deadline is still ahead. It may be waiting
+// - EXISTS: the event is not completed or cancelled, and its registration deadline is still ahead. It may be waiting
 //   for approval after a change, and that change can be the reason someone wants to cancel.
 // - NOT EXISTS: the person has not been checked in to any session (state diagram, Figure 4)
 // If any rule fails, no row matches, so nothing changes and rowCount() is 0.
@@ -34,7 +34,7 @@ $statement = $pdo->prepare("UPDATE registrations
                               AND status = 'registered'
                               AND EXISTS (SELECT 1 FROM events
                                           WHERE events.event_id = registrations.event_id
-                                            AND events.status <> 'completed'
+                                            AND events.status NOT IN ('completed', 'cancelled')
                                             AND events.registration_deadline > :now)
                               AND NOT EXISTS (SELECT 1 FROM attendance
                                               WHERE attendance.registration_id = registrations.registration_id)");

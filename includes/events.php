@@ -1,5 +1,6 @@
 <?php
 // events.php: the rules for changing an event after the admin has approved it (FR-29).
+// deadline_problem() uses format_datetime(), so helpers.php must be loaded first.
 
 // event_changes() compares an event from the database with the new values from the form.
 // It gives back a list of sentences, one for each field that is different, or an empty list.
@@ -49,4 +50,43 @@ function record_event_change($pdo, $eventId, $change)
                                 WHERE event_id = :event_id
                                   AND (status = 'published' OR change_note IS NOT NULL)");
     $statement->execute(array('new_line' => $change, 'event_id' => $eventId));
+}
+
+// deadline_problem() gives back the reason a registration deadline does not fit the event's sessions,
+// or '' if it does. $firstSession is null when the event has no sessions yet.
+function deadline_problem($deadline, $firstSession)
+{
+    if ($firstSession === null) {
+        return '';
+    }
+
+    $deadlineDate = new DateTime($deadline);
+    $sessionDate = new DateTime($firstSession);
+    if ($deadlineDate >= $sessionDate) {
+        return 'Registration must close before the first session starts (' . format_datetime($firstSession) . ').';
+    }
+    return '';
+}
+
+// participant_changes() picks the lines of a change note that matter to the people who are registered.
+// They need to know about a new venue or time. The capacity and the admin's own notes are not for them.
+function participant_changes($changeNote)
+{
+    if ($changeNote === null) {
+        return array();
+    }
+
+    $starts = array('Title:', 'Venue:', 'Minimum attendance:', 'New session:', 'Session ', 'The description');
+    $result = array();
+
+    $lines = explode("\n", $changeNote);   // the opposite of implode(): one text becomes a list of lines
+    foreach ($lines as $line) {
+        foreach ($starts as $start) {
+            if (str_starts_with($line, $start)) {
+                $result[] = $line;
+                break;   // this line is in, go to the next line
+            }
+        }
+    }
+    return $result;
 }

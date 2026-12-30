@@ -7,6 +7,7 @@
 const sessionSelect = document.getElementById('session_id');
 const resultBox = document.getElementById('scan-result');
 const countText = document.getElementById('checked-in-count');
+const attendanceLink = document.getElementById('attendance-link');
 
 // true while one scan is being sent and shown, so the same QR code is not sent ten times a second
 let busy = false;
@@ -27,6 +28,9 @@ function showResult(cssClass, heading, detail) {
 function showCount() {
     const option = sessionSelect.options[sessionSelect.selectedIndex];
     countText.textContent = option.dataset.checkedIn;
+
+    // The link under the count opens the list of the chosen session
+    attendanceLink.href = 'session-attendance.php?session_id=' + option.value;
 }
 
 // addOneToCount() raises the chosen session's count by one after a successful check-in.
@@ -165,3 +169,10 @@ for (let i = 0; i < checkInButtons.length; i = i + 1) {
         });
     });
 }
+
+// Keep the login alive while this page is open. EventDesk logs people out after 30 minutes without
+// activity, and nothing is sent to the server while the organiser waits for the next group.
+// 5 * 60 * 1000 is 5 minutes in milliseconds. If the network is gone, the next scan shows the error.
+setInterval(function () {
+    fetch('checkin-ping.php').catch(function () {});
+}, 5 * 60 * 1000);

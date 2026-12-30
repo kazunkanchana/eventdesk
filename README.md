@@ -27,6 +27,7 @@ EventDesk is a web application for registering people for events and recording t
    - `06_admin_accounts.sql`
    - `07_event_changes.sql`
    - `08_login_attempts.sql`
+   - `09_cancel_queue_log.sql`
 5. Copy `config/config.example.php` to `config/config.php` and fill in the app account's password and the mail settings (a free Mailtrap sandbox works).
 6. Start Apache in the XAMPP Control Panel and open http://localhost/eventdesk.
 7. Make the first admin account. In the project folder, run:
@@ -34,7 +35,7 @@ EventDesk is a web application for registering people for events and recording t
    ```
    C:\xampp\php\php.exe scripts\create-admin.php
    ```
-8. For reminder emails, add a task in Windows Task Scheduler that runs `scripts\run-reminders.bat` every hour.
+8. For reminders and other waiting emails, add a task in Windows Task Scheduler that runs `scripts\run-reminders.bat` every 5 minutes. Keep its setting "Do not start a new instance".
 
 `config/config.php` and `database/02_create_app_user.sql` hold real passwords, so they are listed in `.gitignore` and are never committed.
 
@@ -51,7 +52,7 @@ Use this for the two seed users.
 | Role | How the account starts | What it can do |
 | --- | --- | --- |
 | Participant | Signs up and confirms the email address | Register, cancel, show the QR code, download certificates |
-| Organiser | Signs up, confirms the email address and is approved by the admin | Create events, submit them for approval, check people in, complete events, issue certificates, export reports |
+| Organiser | Signs up, confirms the email address and is approved by the admin | Create events, submit them for approval, cancel them, check people in, complete events, issue certificates, export reports |
 | Admin | Made with `scripts/create-admin.php` | Approve organisers and events, suspend accounts, see all events |
 
 Every user can change their name and password on the profile page, and reset a forgotten password by email.

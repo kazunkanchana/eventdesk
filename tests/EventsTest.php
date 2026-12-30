@@ -3,6 +3,7 @@
 
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/events.php';
 
 class EventsTest extends TestCase
@@ -68,5 +69,36 @@ class EventsTest extends TestCase
         $new['capacity'] = '40';
         $result = event_changes($this->savedEvent(), $new);
         $this->assertCount(2, $result);
+    }
+
+    public function testDeadlineBeforeTheFirstSessionIsFine()
+    {
+        $result = deadline_problem('2027-01-20 17:00:00', '2027-01-25 09:00:00');
+        $this->assertSame('', $result);
+    }
+
+    public function testDeadlineAtTheStartOfTheFirstSessionIsRefused()
+    {
+        $result = deadline_problem('2027-01-25 09:00:00', '2027-01-25 09:00:00');
+        $this->assertStringContainsString('before the first session', $result);
+    }
+
+    public function testAnyDeadlineIsFineWithoutSessions()
+    {
+        $result = deadline_problem('2027-01-20 17:00:00', null);
+        $this->assertSame('', $result);
+    }
+
+    public function testParticipantsHearAboutTheVenueButNotTheCapacity()
+    {
+        $note = "Capacity: \"30\" is now \"40\"\nVenue: \"Hall 1\" is now \"Hall 2\"\nUnpublished by the admin: wrong hall";
+        $result = participant_changes($note);
+        $this->assertSame(array('Venue: "Hall 1" is now "Hall 2"'), $result);
+    }
+
+    public function testNoNoteMeansNoChangesForParticipants()
+    {
+        $result = participant_changes(null);
+        $this->assertSame(array(), $result);
     }
 }

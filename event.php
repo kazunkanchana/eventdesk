@@ -11,13 +11,16 @@ if (isset($_GET['id'])) {
     $eventId = (int) $_GET['id'];
 }
 
-// Only published or completed events are public. Drafts stay hidden ("not found").
+// Published, completed and cancelled events are public. Drafts and events waiting for approval stay hidden
+// ("not found"). A cancelled event is still shown, because the cancellation email links to it.
 $statement = $pdo->prepare("SELECT e.event_id, e.title, e.description, e.venue, e.capacity,
-                                   e.registration_deadline, e.min_attendance_pct, e.status,
+                                   e.registration_deadline, e.min_attendance_pct, e.status, e.cancel_reason,
+                                   o.account_status AS organiser_status,
                                    (SELECT COUNT(*) FROM registrations r
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
-                            WHERE e.event_id = :event_id AND e.status IN ('published', 'completed')");
+                            JOIN users o ON o.user_id = e.organiser_id
+                            WHERE e.event_id = :event_id AND e.status IN ('published', 'completed', 'cancelled')");
 $statement->execute(array('event_id' => $eventId));
 $event = $statement->fetch();
 
@@ -86,6 +89,13 @@ require __DIR__ . '/includes/header.php';
   <!-- Left: description and sessions -->
   <div class="col-lg-8">
     <h1 class="h3 mb-3"><?php echo e($event['title']); ?></h1>
+
+    <?php if ($event['status'] === 'cancelled') { ?>
+      <div class="alert alert-danger">
+        <strong>This event has been cancelled.</strong><br>
+        <?php echo nl2br(e($event['cancel_reason'])); ?>
+      </div>
+    <?php } ?>
 
     <!-- Banner strip, drawn with CSS only (see .event-banner in style.css). A picture for each event is a planned improvement. -->
     <div class="event-banner mb-3"></div>
@@ -158,17 +168,22 @@ require __DIR__ . '/includes/header.php';
           <?php } ?>
         </div>
 
-        <?php if ($event['status'] === 'completed') { ?>
+        <?php if ($event['status'] === 'cancelled') { ?>
+          <button type="button" class="btn btn-secondary w-100" disabled>Event cancelled</button>
+        <?php } elseif ($event['status'] === 'completed') { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Event completed</button>
         <?php } elseif ($myRegistrationId > 0) { ?>
           <div class="alert alert-success mb-2">You are registered for this event.</div>
           <a href="my-registrations.php?show=<?php echo e($myRegistrationId); ?>" class="btn btn-outline-primary w-100">View my QR code</a>
+        <?php } elseif ($event['organiser_status'] !== 'active') { ?>
+          <!-- The admin has suspended the organiser, so nobody new can register for their events -->
+          <button type="button" class="btn btn-secondary w-100" disabled>Registration is paused</button>
         <?php } elseif ($deadlinePassed) { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Registration closed</button>
         <?php } elseif ($placesLeft <= 0) { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Event full</button>
         <?php } elseif ($currentUser === null) { ?>
-          <a href="login.php" class="btn btn-primary w-100">Log in to register</a>
+          <a href="login.php?event=<?php echo e($event['event_id']); ?>" class="btn btn-primary w-100">Log in to register</a>
           <p class="small text-muted mt-2 mb-0">No account yet? <a href="signup.php">Sign up</a></p>
         <?php } elseif ($currentUser['role'] !== 'participant') { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Only participants can register</button>

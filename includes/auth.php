@@ -48,6 +48,10 @@ function session_user_is_valid()
 function require_login()
 {
     if (current_user() === null) {
+        if (isset($_SESSION['timed_out'])) {
+            unset($_SESSION['timed_out']);
+            redirect('login.php?timed_out=1');
+        }
         redirect('login.php?need_login=1');
     }
 

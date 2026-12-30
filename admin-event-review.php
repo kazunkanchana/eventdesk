@@ -5,6 +5,8 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/mailer.php';
+require_once __DIR__ . '/includes/activity.php';   // log_activity(), queue_email_to_registered()
+require_once __DIR__ . '/includes/events.php';     // participant_changes()
 require_role('admin');
 
 $currentUser = current_user();
@@ -63,10 +65,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['review_note'] = 'The reason can be at most 500 characters.';
     }
 
+    // A new event whose deadline has passed would be published but nobody could register for it.
+    // An event that was approved before (it has a change_note) is fine: people are already registered.
+    $deadlinePassed = false;
+    if ($event['registration_deadline'] <= date('Y-m-d H:i:s')) {
+        $deadlinePassed = true;
+    }
+    if ($action === 'approve' && $deadlinePassed === true && $event['change_note'] === null) {
+        $errors['review_note'] = 'The registration deadline has passed. Send the event back, so the organiser can choose a new one.';
+    }
+
     // Unpublish: a published event becomes a draft again. Registrations are kept, so when the event is
     // approved again everyone still has their place and their QR code.
     if ($action === 'unpublish' && count($errors) === 0) {
         $now = date('Y-m-d H:i:s');
+
+        // The new status, the emails to participants and the log line are saved together or not at all
+        $pdo->beginTransaction();
 
         // change_note gets a line too, so the next review shows why the event was taken down
         $statement = $pdo->prepare("UPDATE events
@@ -87,8 +102,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ));
 
         if ($statement->rowCount() !== 1) {
+            $pdo->rollBack();
             redirect('admin.php?not_done=1');
         }
+
+        // Participants hear that the event is on hold. The admin's reason is for the organiser only.
+        $lines = array(
+            '"' . $event['title'] . '" is on hold while the organiser makes a change.',
+            'You do not need to do anything. Your place is kept, and we will email you when the event is confirmed again.',
+        );
+        queue_email_to_registered($pdo, $eventId, 'event_on_hold', 'On hold: ' . $event['title'],
+            $lines, 'Open My registrations', 'my-registrations.php');
+        log_activity($pdo, $currentUser['id'], 'Event unpublished', '"' . $event['title'] . '". Reason: ' . $reviewNote);
+        $pdo->commit();
 
         $lines = array(
             'Your event "' . $event['title'] . '" has been taken off the Events page by the admin.',
@@ -115,6 +141,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $now = date('Y-m-d H:i:s');
 
+        // The decision, the emails to participants and the log line are saved together or not at all
+        $pdo->beginTransaction();
+
         // An approval empties change_note, because the admin has now seen those changes.
         // status = 'pending' in the WHERE means a decision can only be made once, and EXISTS checks
         // the sessions again, because the organiser could have deleted them after submitting
@@ -135,8 +164,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ));
 
         if ($statement->rowCount() !== 1) {
+            $pdo->rollBack();
             redirect('admin.php?not_done=1');
         }
+
+        // When a changed event is approved again, tell everyone who is registered what is different
+        if ($action === 'approve' && $event['change_note'] !== null) {
+            $changes = participant_changes($event['change_note']);
+            $wasOnHold = str_contains($event['change_note'], 'Unpublished by the admin');
+
+            if (count($changes) > 0 || $wasOnHold === true) {
+                $lines = array('"' . $event['title'] . '" is confirmed. Your place and your QR code stay the same.');
+                if (count($changes) > 0) {
+                    $lines[] = 'These details have changed:';
+                    $lines = array_merge($lines, $changes);   // puts the second list behind the first
+                }
+                queue_email_to_registered($pdo, $eventId, 'event_updated', 'Updated: ' . $event['title'],
+                    $lines, 'Open the event', 'event.php?id=' . $eventId);
+            }
+        }
+
+        $logAction = 'Event approved';
+        $logDetails = '"' . $event['title'] . '"';
+        if ($action === 'reject') {
+            $logAction = 'Event sent back';
+            $logDetails = $logDetails . '. Reason: ' . $reviewNote;
+        }
+        log_activity($pdo, $currentUser['id'], $logAction, $logDetails);
+        $pdo->commit();
 
         // Tell the organiser
         if ($action === 'approve') {

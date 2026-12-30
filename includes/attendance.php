@@ -52,3 +52,36 @@ function new_verification_code()
 
     return $code;
 }
+
+
+// check_in_problem() gives back the reason nobody can be checked in to a session now, or '' if they can.
+// Check-in is open only on the day of the session. The three values are text such as 2026-12-31 09:00:00.
+function check_in_problem($startTime, $endTime, $now)
+{
+    // The first 10 characters are the date (2026-12-31). Dates written like this can be compared
+    // as text, because the largest unit comes first.
+    $firstDay = substr($startTime, 0, 10);
+    $lastDay = substr($endTime, 0, 10);      // different only when a session runs past midnight
+    $today = substr($now, 0, 10);
+
+    if ($today < $firstDay) {
+        $timestamp = strtotime($startTime);
+        return 'Check-in for this session opens on ' . date('j M Y', $timestamp) . '.';
+    }
+    if ($today > $lastDay) {
+        $timestamp = strtotime($endTime);
+        return 'Check-in for this session closed on ' . date('j M Y', $timestamp) . '.';
+    }
+    return '';
+}
+
+// is_code_format() says whether a text looks like one of our certificate codes: 12 of the characters
+// that new_verification_code() uses. It does not say that the certificate exists.
+function is_code_format($code)
+{
+    // ^ is the start, $ is the end, {12} means exactly twelve, D stops a line break at the end
+    if (preg_match('/^[A-HJ-NP-Z2-9]{12}$/D', $code) === 1) {
+        return true;
+    }
+    return false;
+}

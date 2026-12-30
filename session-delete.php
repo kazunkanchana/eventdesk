@@ -30,7 +30,7 @@ if ($found === false) {
 $eventId = (int) $found['event_id'];
 
 // The certificates of a completed event depend on its sessions, so they can no longer change
-if ($found['status'] === 'completed') {
+if ($found['status'] === 'completed' || $found['status'] === 'cancelled') {
     redirect('organiser-events.php?locked=1');
 }
 
@@ -42,14 +42,18 @@ if ($found['status'] !== 'draft' && $sessionCount === 1) {
 }
 
 try {
+    $pdo->beginTransaction();   // the delete and its change note belong together
     $statement = $pdo->prepare('DELETE FROM sessions WHERE session_id = :session_id');
     $statement->execute(array('session_id' => $sessionId));
 
     // An approved event goes back to the admin when its sessions change (FR-29)
     record_event_change($pdo, $eventId, 'Session deleted: "' . $found['title'] . '"');
+    $pdo->commit();
     redirect('event-form.php?id=' . $eventId . '&session_deleted=1');
 
 } catch (PDOException $exception) {
+    $pdo->rollBack();   // nothing was saved, so end the transaction
+
     // SQLSTATE 23000: a database rule blocked the delete.
     // For sessions, that means attendance has already been recorded (the attendance foreign key).
     if ($exception->getCode() === '23000') {

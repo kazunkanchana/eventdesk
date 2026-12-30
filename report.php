@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/attendance.php';   // the same attendance rule as the certificates
+require_once __DIR__ . '/includes/paging.php';       // page_count(), current_page(), show_page_links()
 require_role('organiser');
 
 $currentUser = current_user();
@@ -38,7 +39,7 @@ if ($event === false) {
 // Bug fix (F2): only check-ins of people who are still registered are counted. Before, a check-in
 // of someone who later cancelled was counted too, while registered_count leaves them out,
 // so a session could show 3 / 2 and a rate above 100%. The JOIN reaches the registration's status.
-$statement = $pdo->prepare("SELECT s.title, s.start_time,
+$statement = $pdo->prepare("SELECT s.session_id, s.title, s.start_time,
                                    (SELECT COUNT(*) FROM attendance a
                                      JOIN registrations r ON r.registration_id = a.registration_id
                                      WHERE a.session_id = s.session_id AND r.status = 'registered') AS checked_in
@@ -49,15 +50,37 @@ $statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
 // Participants who are registered, with how many sessions they attended and their certificate code.
+// The list can be long, so it is searched by name or email and shown 50 people at a time.
+$search = '';
+if (isset($_GET['q']) && is_string($_GET['q'])) {
+    $search = trim($_GET['q']);
+}
+$where = "r.event_id = :event_id AND r.status = 'registered'";
+$params = array('event_id' => $eventId);
+if ($search !== '') {
+    $where = $where . ' AND (u.full_name LIKE :search_name OR u.email LIKE :search_email)';
+    $params['search_name'] = '%' . $search . '%';
+    $params['search_email'] = '%' . $search . '%';
+}
+
+$statement = $pdo->prepare('SELECT COUNT(*) FROM registrations r JOIN users u ON u.user_id = r.user_id WHERE ' . $where);
+$statement->execute($params);
+$total = (int) $statement->fetchColumn();
+$perPage = 50;
+$pages = page_count($total, $perPage);
+$page = current_page($pages);
+$offset = ($page - 1) * $perPage;
+
 // LEFT JOIN keeps people with no certificate in the list; their verification_code is then NULL.
 $statement = $pdo->prepare("SELECT u.full_name, u.email, c.verification_code,
                                    (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended
                             FROM registrations r
                             JOIN users u ON u.user_id = r.user_id
                             LEFT JOIN certificates c ON c.registration_id = r.registration_id
-                            WHERE r.event_id = :event_id AND r.status = 'registered'
-                            ORDER BY u.full_name");
-$statement->execute(array('event_id' => $eventId));
+                            WHERE " . $where . "
+                            ORDER BY u.full_name, r.registration_id
+                            LIMIT " . $perPage . " OFFSET " . $offset);
+$statement->execute($params);
 $participants = $statement->fetchAll();
 
 // Messages sent back by certificates-generate.php
@@ -65,14 +88,25 @@ $message = '';
 $messageType = 'success';
 if (isset($_GET['issued'])) {
     $issuedCount = (int) $_GET['issued'];
+    $notQualified = 0;
+    if (isset($_GET['not_qualified'])) {
+        $notQualified = (int) $_GET['not_qualified'];
+    }
+
     if ($issuedCount === 1) {
         $message = '1 new certificate was generated.';
-    } else {
+    } elseif ($issuedCount > 1) {
         $message = $issuedCount . ' new certificates were generated.';
-    }
-    if ($issuedCount === 0) {
+    } elseif ((int) $event['certificate_count'] > 0) {
         $message = 'No new certificates were needed. Everyone who qualifies already has one.';
         $messageType = 'info';
+    } else {
+        $message = 'No participants met the attendance rule.';
+        $messageType = 'warning';
+    }
+
+    if ($notQualified > 0 && (int) $event['certificate_count'] > 0) {
+        $message = $message . ' Did not meet the attendance rule: ' . $notQualified . '.';
     }
 }
 if (isset($_GET['not_generated'])) {
@@ -185,7 +219,10 @@ require __DIR__ . '/includes/header.php';
           <tr>
             <td><?php echo $number; ?>. <?php echo e($sessionRow['title']); ?></td>
             <td><?php echo e($sessionDay); ?></td>
-            <td><?php echo e($sessionRow['checked_in']); ?> / <?php echo e($event['registered_count']); ?></td>
+            <td>
+              <a href="session-attendance.php?session_id=<?php echo e($sessionRow['session_id']); ?>" title="See who was checked in">
+                <?php echo e($sessionRow['checked_in']); ?> / <?php echo e($event['registered_count']); ?></a>
+            </td>
             <td>
               <!-- One bar per session makes the column a bar chart (FR-24). Bootstrap draws it with CSS. -->
               <div class="d-flex align-items-center gap-2">
@@ -205,8 +242,18 @@ require __DIR__ . '/includes/header.php';
 <?php } ?>
 
 <!-- Participants -->
-<h2 class="h5">Participants</h2>
-<?php if (count($participants) === 0) { ?>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <h2 class="h5 mb-0">Participants</h2>
+  <form method="get" action="report.php" class="d-flex gap-2" role="search">
+    <input type="hidden" name="event_id" value="<?php echo e($eventId); ?>">
+    <input type="search" name="q" class="form-control form-control-sm" placeholder="Search name or email"
+           aria-label="Search name or email" value="<?php echo e($search); ?>">
+    <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+  </form>
+</div>
+<?php if (count($participants) === 0 && $search !== '') { ?>
+  <div class="alert alert-info small">No participants match your search.</div>
+<?php } elseif (count($participants) === 0) { ?>
   <div class="alert alert-info small">
     No participants have registered yet.
   </div>
@@ -254,6 +301,7 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+  <?php show_page_links('report.php', array('event_id' => $eventId, 'q' => $search), $page, $pages); ?>
 <?php } ?>
 
 <a href="organiser-events.php" class="btn btn-link px-0 mt-3">&larr; Back to My events</a>

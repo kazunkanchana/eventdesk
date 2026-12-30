@@ -5,6 +5,7 @@
 // completed while it still has sessions to come.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/activity.php';   // log_activity()
 require_role('organiser');
 
 // Completing changes the database, so only a form sent with POST may do it (as in event-publish.php)
@@ -39,6 +40,12 @@ $statement->execute(array(
 ));
 
 if ($statement->rowCount() === 1) {
+    // Write it down in the activity log, with the event's title
+    $statement = $pdo->prepare('SELECT title FROM events WHERE event_id = :event_id');
+    $statement->execute(array('event_id' => $eventId));
+    $title = $statement->fetchColumn();
+    log_activity($pdo, $currentUser['id'], 'Event completed', '"' . $title . '"');
+
     redirect('organiser-events.php?completed=1');
 } else {
     redirect('organiser-events.php?not_completed=1');

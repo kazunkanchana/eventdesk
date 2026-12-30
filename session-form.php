@@ -67,7 +67,7 @@ if ($event === false) {
 }
 
 // The certificates of a completed event depend on its sessions, so they can no longer change
-if ($event['status'] === 'completed') {
+if ($event['status'] === 'completed' || $event['status'] === 'cancelled') {
     redirect('organiser-events.php?locked=1');
 }
 
@@ -139,8 +139,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // 3. No errors: save the session
+    // 3. No errors: save the session and its change note together, in one transaction
     if (count($errors) === 0) {
+        $pdo->beginTransaction();
 
         if ($sessionId > 0) {
             // Edit an existing session of this event
@@ -173,6 +174,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($existing['title'] !== $title || $existing['start_time'] !== $startText || $existing['end_time'] !== $endText) {
             record_event_change($pdo, $eventId, 'Session "' . $existing['title'] . '" is now "' . $title . '"' . $times);
         }
+
+        $pdo->commit();
 
         // Back to the event editor, where the Sessions list shows the change
         redirect('event-form.php?id=' . $eventId . '&session_saved=1');
