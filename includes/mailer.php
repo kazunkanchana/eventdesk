@@ -9,9 +9,27 @@ use Endroid\QrCode\Writer\PngWriter;
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
-// send_confirmation_email() emails a participant the details of one registration with its QR code.
-// It gives back true if the email was sent and false if not. Either way the registration stays saved.
+// send_confirmation_email() emails a participant the details of one registration with its QR code,
+// straight after they register (FR-11). register.php calls it.
 function send_confirmation_email($pdo, $registrationId)
+{
+    $sent = send_registration_email($pdo, $registrationId, 'confirmation');
+    return $sent;
+}
+
+// send_reminder_email() sends the same details again shortly before the event (FR-13).
+// scripts/send-reminders.php calls it for each registration whose event starts within 24 hours.
+function send_reminder_email($pdo, $registrationId)
+{
+    $sent = send_registration_email($pdo, $registrationId, 'reminder');
+    return $sent;
+}
+
+// send_registration_email() does the real work for both emails above, because they carry the same
+// details (event, venue, first session and QR code) and differ only in the subject and the first line.
+// $emailType is 'confirmation' or 'reminder'; it is also the email_type saved in email_log.
+// It gives back true if the email was sent and false if not. Either way the registration stays saved.
+function send_registration_email($pdo, $registrationId, $emailType)
 {
     // 1. Everything the email needs, in one query: the token, the person and the event
     $statement = $pdo->prepare('SELECT r.qr_token, u.user_id, u.full_name, u.email, e.title, e.venue,
@@ -41,8 +59,16 @@ function send_confirmation_email($pdo, $registrationId)
     $firstSession = format_datetime($row['first_session']);
     $link = $settings['site_url'] . '/my-registrations.php';
 
+    // The only parts that differ between the two emails
+    $subject = 'You are registered: ' . $row['title'];
+    $intro = 'You are registered for';
+    if ($emailType === 'reminder') {
+        $subject = 'Reminder: ' . $row['title'] . ' starts soon';
+        $intro = 'This is a reminder that you are registered for';
+    }
+
     $html = '<p>Dear ' . e($row['full_name']) . ',</p>';
-    $html = $html . '<p>You are registered for <strong>' . e($row['title']) . '</strong>.</p>';
+    $html = $html . '<p>' . e($intro) . ' <strong>' . e($row['title']) . '</strong>.</p>';
     $html = $html . '<p>Venue: ' . e($row['venue']) . '<br>First session: ' . e($firstSession) . '</p>';
     $html = $html . '<p>Show this QR code at the desk for every session:</p>';
     $html = $html . '<p><img src="cid:qrcode" alt="Your check-in QR code" width="220" height="220"></p>';
@@ -50,7 +76,7 @@ function send_confirmation_email($pdo, $registrationId)
     $html = $html . '<p>EventDesk</p>';
 
     $text = 'Dear ' . $row['full_name'] . ",\n\n";
-    $text = $text . 'You are registered for ' . $row['title'] . ".\n";
+    $text = $text . $intro . ' ' . $row['title'] . ".\n";
     $text = $text . 'Venue: ' . $row['venue'] . "\n";
     $text = $text . 'First session: ' . $firstSession . "\n\n";
     $text = $text . 'Your QR code is on My registrations: ' . $link . "\n";
@@ -71,7 +97,7 @@ function send_confirmation_email($pdo, $registrationId)
         $mail->addAddress($row['email'], $row['full_name']);
 
         $mail->isHTML(true);
-        $mail->Subject = 'You are registered: ' . $row['title'];
+        $mail->Subject = $subject;
         $mail->addStringEmbeddedImage($qrPicture, 'qrcode', 'qr-code.png', 'base64', 'image/png');
         $mail->Body = $html;
         $mail->AltBody = $text;
@@ -87,7 +113,7 @@ function send_confirmation_email($pdo, $registrationId)
     $statement->execute(array(
         'user_id' => $row['user_id'],
         'registration_id' => $registrationId,
-        'email_type' => 'confirmation',
+        'email_type' => $emailType,
         'status' => $status,
     ));
 
@@ -96,10 +122,6 @@ function send_confirmation_email($pdo, $registrationId)
     }
     return false;
 }
-
-// send_verification_email() makes a new random code for one account, saves it with the time,
-// and emails a link that confirms the address. It gives back true if the email was sent.
-
 
 // send_verification_email() makes a new random code for one account, saves it with the time,
 // and emails a link that confirms the address. It gives back true if the email was sent.
