@@ -116,6 +116,9 @@ function event_status_badge($status)
     if ($status === 'completed') {
         return 'bg-dark';
     }
+    if ($status === 'cancelled') {
+        return 'bg-danger';
+    }
     return 'bg-secondary';   // draft
 }
 

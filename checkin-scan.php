@@ -3,6 +3,7 @@
 // The scanner and the manual search on checkin.php send a QR token here, and this page answers in JSON, not HTML.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/attendance.php';   // check_in_problem()
 
 // Tell the browser (or curl) that the answer is JSON, not a web page
 header('Content-Type: application/json');
@@ -47,7 +48,7 @@ if ($sessionId === 0 || $qrToken === '') {
 $pdo = db();
 
 // Find the session, but only if its event belongs to this organiser
-$statement = $pdo->prepare('SELECT s.session_id, s.event_id, e.status
+$statement = $pdo->prepare('SELECT s.session_id, s.event_id, s.start_time, s.end_time, e.status
                             FROM sessions s
                             JOIN events e ON e.event_id = s.event_id
                             WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
@@ -63,6 +64,13 @@ if ($session === false) {
 // After the event is completed, a late check-in would change the attendance behind the certificates.
 if ($session['status'] !== 'published' && $session['status'] !== 'pending') {
     send_json(409, array('status' => 'event_closed', 'message' => 'Check-in is closed for this event.'));
+}
+
+// Check-in is open only on the day of the session, so nobody can be marked present in advance
+$now = date('Y-m-d H:i:s');
+$problem = check_in_problem($session['start_time'], $session['end_time'], $now);
+if ($problem !== '') {
+    send_json(409, array('status' => 'not_today', 'message' => $problem));
 }
 
 // Find the registration with this QR token, but only for the event this session belongs to.
@@ -95,8 +103,8 @@ if (post_value('method') === 'manual') {
 
 // Record that this registration attended this session.
 // attendance_id and checked_in_at are filled in by MySQL (AUTO_INCREMENT and DEFAULT CURRENT_TIMESTAMP).
-$statement = $pdo->prepare('INSERT INTO attendance (registration_id, session_id, method)
-                            VALUES (:registration_id, :session_id, :method)');
+$statement = $pdo->prepare('INSERT INTO attendance (registration_id, session_id, method, checked_in_by)
+                            VALUES (:registration_id, :session_id, :method, :checked_in_by)');
 
 // A second scan of the same person breaks the UNIQUE rule uq_attendance_once (one row per registration
 // per session). MySQL then refuses the INSERT with error 1062 and PDO throws an exception, which we catch.
@@ -107,6 +115,7 @@ try {
         'registration_id' => $registration['registration_id'],
         'session_id' => $sessionId,
         'method' => $method,
+        'checked_in_by' => $currentUser['id'],   // who did it, for the attendance list
     ));
 } catch (PDOException $exception) {
     // errorInfo[1] holds MySQL's own error number; 1062 means "duplicate entry"

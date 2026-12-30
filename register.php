@@ -27,9 +27,11 @@ $statement->fetch();
 
 // Load the event again from the database. The id came from the browser, so it is not trusted.
 $statement = $pdo->prepare("SELECT e.event_id, e.title, e.capacity, e.registration_deadline, e.status,
+                                   o.account_status AS organiser_status,
                                    (SELECT COUNT(*) FROM registrations r
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
+                            JOIN users o ON o.user_id = e.organiser_id
                             WHERE e.event_id = :event_id");
 $statement->execute(array('event_id' => $eventId));
 $event = $statement->fetch();
@@ -54,6 +56,11 @@ if ($count > 0) {
 // The four rules from Chapter 6: published, before the deadline, not registered yet, places left
 $now = date('Y-m-d H:i:s');   // the current time as text, in Sri Lankan time (set in init.php)
 $problem = registration_problem($event, $alreadyRegistered, $now);
+
+// Nobody new can register while the admin has suspended the organiser
+if ($problem === '' && $event['organiser_status'] !== 'active') {
+    $problem = 'Registration for this event is paused.';
+}
 
 if ($problem !== '') {
     $pdo->rollBack();   // end the transaction without saving anything

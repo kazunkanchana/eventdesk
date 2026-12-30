@@ -5,7 +5,7 @@
 //
 // It is run from the command line, never from a browser:
 //   C:\xampp\php\php.exe scripts\send-reminders.php
-// Windows Task Scheduler runs it every hour through scripts\run-reminders.bat (see the README).
+// Windows Task Scheduler runs it every 5 minutes through scripts\run-reminders.bat (see the README).
 // email_log remembers who already got a reminder, so running it again sends nothing twice.
 
 // 1. Refuse to run from a web browser. php_sapi_name() says how PHP was started: 'cli' means the
@@ -32,7 +32,8 @@ $timestamp = strtotime('+24 hours');
 $windowEnd = date('Y-m-d H:i:s', $timestamp);
 
 // 3. The registrations that need a reminder now:
-//   - the registration is still active and the event is published (not a draft, not completed)
+//   - the registration is still active, the event is published (not a draft, not completed, not
+//     cancelled) and the admin has not suspended its organiser
 //   - the event's first session starts inside the window
 //   - no reminder has been sent for this registration yet. NOT EXISTS looks in email_log for a
 //     'reminder' row with status 'sent'. A failed email does not count, so the next run tries again.
@@ -42,11 +43,13 @@ $statement = $pdo->prepare("SELECT r.registration_id, u.full_name, e.title, f.fi
                             FROM registrations r
                             JOIN users u ON u.user_id = r.user_id
                             JOIN events e ON e.event_id = r.event_id
+                            JOIN users o ON o.user_id = e.organiser_id
                             JOIN (SELECT event_id, MIN(start_time) AS first_session
                                   FROM sessions
                                   GROUP BY event_id) f ON f.event_id = e.event_id
                             WHERE r.status = 'registered'
                               AND e.status = 'published'
+                              AND o.account_status = 'active'
                               AND f.first_session > :now
                               AND f.first_session <= :window_end
                               AND NOT EXISTS (SELECT 1 FROM email_log l

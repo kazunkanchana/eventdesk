@@ -3,6 +3,7 @@
 // Only the details needed to trust the certificate are shown, never email addresses.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/attendance.php';   // is_code_format()
 
 $pdo = db();
 
@@ -11,10 +12,12 @@ $code = '';
 if (isset($_GET['code']) && is_string($_GET['code'])) {
     $code = trim($_GET['code']);     // remove spaces at the start and end
     $code = strtoupper($code);       // codes are stored in capitals, so k7q2 matches K7Q2
+    $code = str_replace(array(' ', '-'), '', $code);   // K7Q2 M9XH 4TPA is fine too
 }
 
 $certificate = false;
-if ($code !== '') {
+$formatIsRight = is_code_format($code);
+if ($formatIsRight === true) {
     $statement = $pdo->prepare('SELECT u.full_name, e.title, c.attendance_pct, c.issued_at,
                                        (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session,
                                        (SELECT MAX(s.end_time) FROM sessions s WHERE s.event_id = e.event_id) AS last_session
@@ -57,7 +60,12 @@ require __DIR__ . '/includes/header.php';
       <button type="submit" class="btn btn-primary">Verify</button>
     </form>
 
-    <?php if ($code !== '' && $certificate === false) { ?>
+    <?php if ($code !== '' && $formatIsRight === false) { ?>
+
+      <div class="alert alert-warning">A certificate code has 12 letters and numbers, and never 0, O, 1 or I.
+        Please check the code and try again.</div>
+
+    <?php } elseif ($code !== '' && $certificate === false) { ?>
 
       <div class="alert alert-danger">No certificate matches this code.</div>
 

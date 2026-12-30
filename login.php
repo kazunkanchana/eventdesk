@@ -38,8 +38,21 @@ if (isset($_GET['session_ended'])) {
     $error = 'Your session has ended, because your account or password has changed. Please log in again.';
 }
 
+if (isset($_GET['timed_out'])) {
+    $error = 'You were logged out because nothing happened for 30 minutes. Please log in again.';
+}
+
+// Someone who pressed "Log in to register" on an event page goes back to that event after logging in.
+// Only the event's number travels in the address, never a whole address, so nobody can make a login
+// link that sends people to another website.
+$returnEventId = 0;
+if (isset($_GET['event'])) {
+    $returnEventId = (int) $_GET['event'];
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = '';
+    $returnEventId = (int) post_value('return_event_id');
 
 
     // Read the form. post_value() reads one field; trim() removes spaces at the start and end.
@@ -118,8 +131,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'password_version' => (int) $account['password_version'],   // checked on every page by auth.php
             );
 
+            $_SESSION['last_activity'] = time();   // the 30 minutes in init.php start now
+
             // Send each role to its own starting page
-            if ($account['role'] === 'organiser') {
+            if ($returnEventId > 0) {
+                redirect('event.php?id=' . $returnEventId);
+            } elseif ($account['role'] === 'organiser') {
                 redirect('organiser-events.php');
             } elseif ($account['role'] === 'admin') {
                 redirect('admin.php');
@@ -163,6 +180,7 @@ require __DIR__ . '/includes/header.php';
 
         <form method="post" action="login.php" novalidate>
           <?php echo csrf_field(); ?>
+          <input type="hidden" name="return_event_id" value="<?php echo e($returnEventId); ?>">
           <div class="mb-3">
             <label for="email" class="form-label">Email address</label>
             <input type="email" id="email" name="email" class="form-control"

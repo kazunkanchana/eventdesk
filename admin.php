@@ -21,12 +21,13 @@ if (isset($_GET['not_done'])) {
     $messageType = 'warning';
 }
 
-// The four figures at the top, in one query with four small queries inside it
+// The figures on this page, in one query with small queries inside it
 $statement = $pdo->prepare("SELECT
     (SELECT COUNT(*) FROM users WHERE role = 'participant') AS participants,
     (SELECT COUNT(*) FROM users WHERE role = 'organiser' AND account_status = 'active') AS organisers,
     (SELECT COUNT(*) FROM events WHERE status = 'published') AS published_events,
-    (SELECT COUNT(*) FROM registrations WHERE status = 'registered') AS registrations");
+    (SELECT COUNT(*) FROM registrations WHERE status = 'registered') AS registrations,
+    (SELECT COUNT(*) FROM email_queue) AS waiting_emails");
 $statement->execute();
 $totals = $statement->fetch();
 
@@ -86,6 +87,11 @@ require __DIR__ . '/includes/header.php';
     </div></div>
   </div>
 </div>
+
+<?php if ((int) $totals['waiting_emails'] > 0) { ?>
+  <p class="small text-muted">Emails waiting to be sent: <?php echo e($totals['waiting_emails']); ?>.
+    The scheduled task sends them every 5 minutes.</p>
+<?php } ?>
 
 <!-- New organisers -->
 <h2 class="h5">Organisers waiting for approval</h2>

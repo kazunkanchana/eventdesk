@@ -2,6 +2,7 @@
 // admin-events.php: every organiser's events in one list, with a status filter (FR-28).
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/paging.php';
 require_role('admin');
 
 $pdo = db();
@@ -17,19 +18,29 @@ $sql = "SELECT e.event_id, e.title, e.capacity, e.status, u.full_name,
                  WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
         FROM events e
         JOIN users u ON u.user_id = e.organiser_id";
+$countSql = 'SELECT COUNT(*) FROM events e';
 $params = array();
 
 if ($statusFilter !== '') {
     $sql = $sql . ' WHERE e.status = :status';
+    $countSql = $countSql . ' WHERE e.status = :status';
     $params['status'] = $statusFilter;
 }
-$sql = $sql . ' ORDER BY e.created_at DESC, e.event_id DESC';
+
+$statement = $pdo->prepare($countSql);
+$statement->execute($params);
+$total = (int) $statement->fetchColumn();
+$perPage = 50;
+$pages = page_count($total, $perPage);
+$page = current_page($pages);
+$offset = ($page - 1) * $perPage;
+$sql = $sql . ' ORDER BY e.created_at DESC, e.event_id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset;
 
 $statement = $pdo->prepare($sql);
 $statement->execute($params);
 $events = $statement->fetchAll();
 
-$statusOptions = array('draft', 'pending', 'published', 'completed');
+$statusOptions = array('draft', 'pending', 'published', 'completed', 'cancelled');
 
 $pageTitle = 'All events';
 require __DIR__ . '/includes/header.php';
@@ -81,6 +92,7 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+  <?php show_page_links('admin-events.php', array('status' => $statusFilter), $page, $pages); ?>
 <?php } ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

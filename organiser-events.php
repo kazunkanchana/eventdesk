@@ -31,11 +31,19 @@ if (isset($_GET['submitted'])) {
     $message = 'The event has been sent to the admin. It appears on the Events page as soon as it is approved.';
 }
 if (isset($_GET['not_submitted'])) {
-    $message = 'That event could not be submitted. Only your own draft events with at least one session can be submitted.';
+    $message = 'That event could not be submitted. Only your own draft events with at least one session and a registration deadline in the future can be submitted.';
+    $messageType = 'warning';
+}
+if (isset($_GET['cancelled'])) {
+    $people = (int) $_GET['cancelled'];
+    $message = 'The event has been cancelled. Emails to send: ' . $people . '. They go out in the next few minutes.';
+}
+if (isset($_GET['not_cancelled'])) {
+    $message = 'That event could not be cancelled. An event can be cancelled until the first person has been checked in.';
     $messageType = 'warning';
 }
 if (isset($_GET['locked'])) {
-    $message = 'A completed event can no longer be changed, because its certificates depend on it.';
+    $message = 'A completed or cancelled event can no longer be changed.';
     $messageType = 'warning';
 }
 if (isset($_GET['completed'])) {
@@ -51,7 +59,10 @@ $pdo = db();
 $sql = 'SELECT e.event_id, e.title, e.venue, e.capacity, e.status, e.review_note,
                COUNT(s.session_id) AS session_count,
                MIN(s.start_time) AS first_session,
-               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id) AS registration_count
+               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id) AS registration_count,
+               (SELECT COUNT(*) FROM attendance a
+                 JOIN sessions x ON x.session_id = a.session_id
+                 WHERE x.event_id = e.event_id) AS checkin_count
         FROM events e
         LEFT JOIN sessions s ON s.event_id = e.event_id
         WHERE e.organiser_id = :organiser_id
@@ -110,7 +121,7 @@ require __DIR__ . '/includes/header.php';
             <td class="text-center"><?php echo e($event['capacity']); ?></td>
             <td><span class="badge <?php echo event_status_badge($event['status']); ?>"><?php echo e(ucfirst($event['status'])); ?></span></td>
             <td class="text-end">
-              <?php if ($event['status'] !== 'completed') { ?>
+              <?php if ($event['status'] !== 'completed' && $event['status'] !== 'cancelled') { ?>
                 <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
               <?php } ?>
               <?php if ($event['status'] === 'published' || $event['status'] === 'pending') { ?>
@@ -125,6 +136,21 @@ require __DIR__ . '/includes/header.php';
                     <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
                     <button type="submit" class="btn btn-sm btn-outline-dark">Complete</button>
                 </form>
+                <?php } ?>
+                <?php
+                // Cancel is for an event that people know about: it is published, it waits for approval,
+                // or it is a draft again with people registered. Any other draft can simply be deleted.
+                $canCancel = false;
+                if ((int) $event['checkin_count'] === 0) {
+                    if ($event['status'] === 'published' || $event['status'] === 'pending') {
+                        $canCancel = true;
+                    } elseif ($event['status'] === 'draft' && (int) $event['registration_count'] > 0) {
+                        $canCancel = true;
+                    }
+                }
+                ?>
+                <?php if ($canCancel === true) { ?>
+                <a href="event-cancel.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-danger">Cancel event</a>
                 <?php } ?>
                 <?php if ($event['status'] === 'draft' && (int) $event['registration_count'] === 0) { ?>
                 <form method="post" action="event-delete.php" class="d-inline"

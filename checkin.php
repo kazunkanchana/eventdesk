@@ -4,6 +4,7 @@
 // and sends each QR code it reads to checkin-scan.php (the check-in API) without reloading the page.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/attendance.php';   // check_in_problem()
 require_role('organiser');
 
 $currentUser = current_user();
@@ -29,7 +30,7 @@ if ($event === false) {
 
 // The sessions of this event, each with how many people are already checked in to it.
 // The count is a subquery on the attendance table, like registered_count above.
-$statement = $pdo->prepare('SELECT s.session_id, s.title, s.start_time,
+$statement = $pdo->prepare('SELECT s.session_id, s.title, s.start_time, s.end_time,
                                    (SELECT COUNT(*) FROM attendance a
                                      WHERE a.session_id = s.session_id) AS checked_in_count
                             FROM sessions s
@@ -37,6 +38,25 @@ $statement = $pdo->prepare('SELECT s.session_id, s.title, s.start_time,
                             ORDER BY s.start_time');
 $statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
+
+// Check-in is open only on the day of a session. Choose today's session when the page opens (the first
+// one that has not ended yet), so the organiser does not have to look for it.
+$now = date('Y-m-d H:i:s');
+$selectedSession = null;
+$openToday = false;
+foreach ($sessions as $sessionRow) {
+    if ($selectedSession === null) {
+        $selectedSession = $sessionRow;   // the first session, in case none of them is today
+    }
+    $problem = check_in_problem($sessionRow['start_time'], $sessionRow['end_time'], $now);
+    if ($problem === '') {
+        $openToday = true;
+        $selectedSession = $sessionRow;
+        if ($sessionRow['end_time'] >= $now) {
+            break;   // this one is running or still to come today
+        }
+    }
+}
 
 // Everyone registered for this event, for the manual check-in list (FR-16): people who forgot or
 // cannot show their QR code. Cancelled registrations are left out, because the API would refuse them.
@@ -68,6 +88,10 @@ require __DIR__ . '/includes/header.php';
 
     <?php } else { ?>
 
+      <?php if ($openToday === false) { ?>
+        <div class="alert alert-info small">No session of this event is today. Check-in opens on the day of each session.</div>
+      <?php } ?>
+
       <!-- Session picker (real sessions of this event). The JavaScript reads the chosen value
            and sends it to the API with every scan, so the person is checked in to this session.
            data-checked-in carries each session's count to the JavaScript (read there as dataset.checkedIn). -->
@@ -76,7 +100,8 @@ require __DIR__ . '/includes/header.php';
         <?php $number = 1; ?>
         <?php foreach ($sessions as $sessionRow) { ?>
           <option value="<?php echo e($sessionRow['session_id']); ?>"
-                  data-checked-in="<?php echo e($sessionRow['checked_in_count']); ?>">
+                  data-checked-in="<?php echo e($sessionRow['checked_in_count']); ?>"
+                  <?php if ($sessionRow['session_id'] === $selectedSession['session_id']) { echo 'selected'; } ?>>
             <?php echo $number; ?>. <?php echo e($sessionRow['title']); ?>
             (<?php echo e(format_datetime($sessionRow['start_time'])); ?>)
           </option>
@@ -97,8 +122,10 @@ require __DIR__ . '/includes/header.php';
       <!-- Live count. PHP fills in the first session's number; checkin.js changes it when another
            session is chosen and adds one after each successful scan, without reloading the page. -->
       <p class="fw-semibold">
-        <span id="checked-in-count"><?php echo e($sessions[0]['checked_in_count']); ?></span>
-        of <?php echo e($event['registered_count']); ?> checked in for this session
+        <span id="checked-in-count"><?php echo e($selectedSession['checked_in_count']); ?></span>
+        of <?php echo e($event['registered_count']); ?> checked in for this session.
+        <a id="attendance-link" class="small fw-normal"
+           href="session-attendance.php?session_id=<?php echo e($selectedSession['session_id']); ?>">See the list or undo a mistake</a>
       </p>
 
       <!-- Manual check-in (FR-16): type part of a name or email, then press Check in next to the person.

@@ -4,6 +4,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/mailer.php';
+require_once __DIR__ . '/includes/activity.php';   // log_activity()
 require_role('admin');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -37,6 +38,16 @@ if ($action === 'approve') {
 $statement = $pdo->prepare($sql);
 $statement->execute(array('user_id' => $userId));
 $changed = $statement->rowCount();   // 1 if the status was changed, 0 if a rule stopped it
+
+// Write down who did it
+if ($changed === 1) {
+    $statement = $pdo->prepare('SELECT full_name, email FROM users WHERE user_id = :user_id');
+    $statement->execute(array('user_id' => $userId));
+    $person = $statement->fetch();
+
+    $currentUser = current_user();
+    log_activity($pdo, $currentUser['id'], 'Account: ' . $action, $person['full_name'] . ' (' . $person['email'] . ')');
+}
 
 // Suspend and reactivate are on the users page, so go back there. They send no email.
 if ($action === 'suspend' || $action === 'reactivate') {

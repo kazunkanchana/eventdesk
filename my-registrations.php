@@ -14,7 +14,7 @@ $pdo = db();
 // Every registration of this participant, with the event title, first session,
 // number of sessions, how many of them they have attended, and the certificate code if one was issued
 // (LEFT JOIN: a registration with no certificate still appears, with verification_code NULL)
-$statement = $pdo->prepare("SELECT r.registration_id, r.qr_token, r.status, e.title,
+$statement = $pdo->prepare("SELECT r.registration_id, r.qr_token, r.status, e.event_id, e.title,
                                    e.registration_deadline, e.status AS event_status,
                                    (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session,
                                    (SELECT COUNT(*) FROM sessions s WHERE s.event_id = e.event_id) AS session_count,
@@ -39,6 +39,9 @@ $selected = null;
 foreach ($registrations as $row) {
     if ($row['status'] !== 'registered') {
         continue;   // a cancelled registration has no QR code, so skip to the next row
+    }
+    if ($row['event_status'] === 'completed' || $row['event_status'] === 'cancelled') {
+        continue;   // the event is over or will not take place, so nobody needs the code any more
     }
 
     if ($selected === null) {
@@ -131,6 +134,7 @@ require __DIR__ . '/includes/header.php';
             $canCancel = false;
             if ($row['status'] === 'registered'
                 && $row['event_status'] !== 'completed'
+                && $row['event_status'] !== 'cancelled'
                 && $row['registration_deadline'] > $now
                 && (int) $row['attended'] === 0) {
                 $canCancel = true;
@@ -138,9 +142,14 @@ require __DIR__ . '/includes/header.php';
             ?>
             <tr>
               <td>
-                <?php echo e($row['title']); ?>
                 <?php if ($row['event_status'] === 'pending' || $row['event_status'] === 'draft') { ?>
+                  <?php echo e($row['title']); ?>
                   <div class="text-muted">The organiser is updating this event. Your place is kept.</div>
+                <?php } else { ?>
+                  <a href="event.php?id=<?php echo e($row['event_id']); ?>"><?php echo e($row['title']); ?></a>
+                <?php } ?>
+                <?php if ($row['event_status'] === 'cancelled') { ?>
+                  <div class="text-danger">This event has been cancelled.</div>
                 <?php } ?>
               </td>
               <td><?php echo e(format_datetime($row['first_session'])); ?></td>
@@ -154,7 +163,9 @@ require __DIR__ . '/includes/header.php';
                   <a href="verify.php?code=<?php echo e($row['verification_code']); ?>"><?php echo e($row['verification_code']); ?></a>
                   <a href="certificate-pdf.php?registration_id=<?php echo e($row['registration_id']); ?>"
                      class="btn btn-sm btn-outline-primary ms-2">Download PDF</a>
-                <?php } elseif ($row['status'] === 'registered') { ?>
+                <?php } elseif ($row['event_status'] === 'completed') { ?>
+                  <span class="text-muted">Event completed</span>
+                <?php } elseif ($row['status'] === 'registered' && $row['event_status'] !== 'cancelled') { ?>
                   <a href="my-registrations.php?show=<?php echo e($row['registration_id']); ?>">Show QR</a>
                   <?php if ($canCancel === true) { ?>
                     <!-- Cancel (FR-10): a POST form, because cancelling changes the database -->

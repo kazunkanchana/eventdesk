@@ -2,6 +2,7 @@
 // admin-users.php: every account, with a search and a Suspend or Reactivate button (FR-27).
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/paging.php';
 require_role('admin');
 
 $pdo = db();
@@ -26,24 +27,34 @@ if (isset($_GET['role']) && is_string($_GET['role'])) {
     $roleFilter = $_GET['role'];
 }
 
-// "WHERE 1 = 1" is always true. It lets every condition below start with AND.
-$sql = 'SELECT user_id, full_name, email, role, account_status, email_verified_at, created_at
-        FROM users
-        WHERE 1 = 1';
+// "1 = 1" is always true. It lets every condition below start with AND.
+$where = '1 = 1';
 $params = array();
 
 if ($search !== '') {
-    $sql = $sql . ' AND (full_name LIKE :search_name OR email LIKE :search_email)';
+    $where = $where . ' AND (full_name LIKE :search_name OR email LIKE :search_email)';
     $params['search_name'] = '%' . $search . '%';
     $params['search_email'] = '%' . $search . '%';
 }
 if ($roleFilter !== '') {
-    $sql = $sql . ' AND role = :role';
+    $where = $where . ' AND role = :role';
     $params['role'] = $roleFilter;
 }
-$sql = $sql . ' ORDER BY created_at DESC, user_id DESC';
 
-$statement = $pdo->prepare($sql);
+// Count first, to know how many pages there are, then read one page
+$statement = $pdo->prepare('SELECT COUNT(*) FROM users WHERE ' . $where);
+$statement->execute($params);
+$total = (int) $statement->fetchColumn();
+$perPage = 50;
+$pages = page_count($total, $perPage);
+$page = current_page($pages);
+$offset = ($page - 1) * $perPage;
+
+$statement = $pdo->prepare('SELECT user_id, full_name, email, role, account_status, email_verified_at, created_at
+                            FROM users
+                            WHERE ' . $where . '
+                            ORDER BY created_at DESC, user_id DESC
+                            LIMIT ' . $perPage . ' OFFSET ' . $offset);
 $statement->execute($params);
 $users = $statement->fetchAll();
 
@@ -134,6 +145,7 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+  <?php show_page_links('admin-users.php', array('q' => $search, 'role' => $roleFilter), $page, $pages); ?>
 <?php } ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

@@ -47,8 +47,9 @@ if ($eventId > 0) {
         exit;
     }
 
-    // The certificates of a completed event depend on its sessions and its attendance rule
-    if ($event['status'] === 'completed') {
+    // The certificates of a completed event depend on its sessions and its attendance rule,
+    // and a cancelled event is finished
+    if ($event['status'] === 'completed' || $event['status'] === 'cancelled') {
         redirect('organiser-events.php?locked=1');
     }
 
@@ -160,6 +161,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['registration_deadline'] = 'The registration deadline must be in the future.';
     }
 
+    // Registration has to close before the first session starts. $sessions was loaded above, earliest first.
+    if (isset($errors['registration_deadline']) === false && count($sessions) > 0) {
+        $problem = deadline_problem($deadlineDate->format('Y-m-d H:i:s'), $sessions[0]['start_time']);
+        if ($problem !== '') {
+            $errors['registration_deadline'] = $problem;
+        }
+    }
+
+    // The capacity cannot go below the number of people who already have a place
+    if ($eventId > 0 && $capacityNumber !== false) {
+        $statement = $pdo->prepare("SELECT COUNT(*) FROM registrations
+                                    WHERE event_id = :event_id AND status = 'registered'");
+        $statement->execute(array('event_id' => $eventId));
+        $registeredCount = (int) $statement->fetchColumn();
+        if ($capacityNumber < $registeredCount) {
+            $errors['capacity'] = $registeredCount . ' people are already registered, so the capacity cannot be lower than that.';
+        }
+    }
+
     // The attendance rule must be exactly one of the dropdown choices
     // in_array() with true at the end compares exactly, so '75' matches but 75.0 or ' 75' do not
     if (in_array($attendancePct, $attendanceOptions, true) === false) {
@@ -181,6 +201,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         capacity = :capacity, registration_deadline = :deadline,
                         min_attendance_pct = :attendance
                     WHERE event_id = :event_id AND organiser_id = :organiser_id';
+
+            // The new values and the change note belong together, so they are saved in one transaction.
+            // If anything fails before commit(), MySQL undoes all of it.
+            $pdo->beginTransaction();
             $statement = $pdo->prepare($sql);
             $statement->execute(array(
                 'title' => $title,
@@ -206,6 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($changes as $change) {
                 record_event_change($pdo, $eventId, $change);
             }
+            $pdo->commit();
 
             if ($event['status'] === 'published' && count($changes) > 0) {
                 redirect('organiser-events.php?resubmitted=1');

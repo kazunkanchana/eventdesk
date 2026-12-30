@@ -65,6 +65,7 @@ $user = current_user();   // null when nobody is logged in
           <li class="nav-item"><a class="nav-link" href="admin.php">Admin panel</a></li>
           <li class="nav-item"><a class="nav-link" href="admin-users.php">Users</a></li>
           <li class="nav-item"><a class="nav-link" href="admin-events.php">All events</a></li>
+          <li class="nav-item"><a class="nav-link" href="admin-log.php">Activity</a></li>
         <?php } ?>
 
         <li class="nav-item"><a class="nav-link" href="verify.php">Verify certificate</a></li>
