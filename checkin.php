@@ -132,11 +132,9 @@ require __DIR__ . '/includes/header.php';
       <!-- The scripts are inside the else block on purpose: they are only sent when the page also has
            the #reader div and the session picker. An event with no sessions gets neither. -->
 
-      <!-- html5-qrcode 2.3.9 reads QR codes from the camera. integrity is the file's sha384 fingerprint:
-           if the copy from jsDelivr was ever changed, the browser refuses to run it (as with Bootstrap). -->
-      <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.9/html5-qrcode.min.js"
-              integrity="sha384-8GEJdirt7OvFgxhruTRoBm/DjHR65UAExCYejP7ePTa5Pk+iF2/UNJdpS4sZvmLj"
-              crossorigin="anonymous"></script>
+      <!-- html5-qrcode 2.3.9 reads QR codes from the camera. It is kept in the project, like Bootstrap,
+           so check-in also works in a hall without internet. -->
+      <script src="assets/vendor/html5-qrcode.min.js"></script>
 
       <!-- Our own code for this page -->
       <script src="assets/js/checkin.js"></script>

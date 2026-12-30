@@ -56,6 +56,18 @@ class AccountsTest extends TestCase
         $this->assertNotSame('', $result);
     }
 
+    public function testFourWrongPasswordsDoNotBlockTheLogin()
+    {
+        $result = login_is_blocked(4);
+        $this->assertFalse($result);
+    }
+
+    public function testTheFifthWrongPasswordBlocksTheLogin()
+    {
+        $result = login_is_blocked(5);
+        $this->assertTrue($result);
+    }
+
     public function testResetLinkWorksJustBeforeOneHour()
     {
         $result = reset_link_is_fresh('2026-12-30 14:00:00', '2026-12-30 14:59:59');

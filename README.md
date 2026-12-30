@@ -6,7 +6,7 @@ EventDesk is a web application for registering people for events and recording t
 
 - PHP 8.2 on Apache (XAMPP)
 - MySQL 8.4 Community Server
-- Bootstrap 5
+- Bootstrap 5 and html5-qrcode (in `assets/vendor`, so the site works without internet)
 
 ## Setting it up on a new computer
 
@@ -26,6 +26,7 @@ EventDesk is a web application for registering people for events and recording t
    - `05_email_verification.sql`
    - `06_admin_accounts.sql`
    - `07_event_changes.sql`
+   - `08_login_attempts.sql`
 5. Copy `config/config.example.php` to `config/config.php` and fill in the app account's password and the mail settings (a free Mailtrap sandbox works).
 6. Start Apache in the XAMPP Control Panel and open http://localhost/eventdesk.
 7. Make the first admin account. In the project folder, run:

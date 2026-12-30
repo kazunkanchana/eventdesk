@@ -58,6 +58,10 @@ if ($linkIsValid === true && $_SERVER['REQUEST_METHOD'] === 'POST') {
             'user_id' => $account['user_id'],
         ));
 
+        // The owner has proved who they are with the email link, so the login is open again
+        $statement = $pdo->prepare('DELETE FROM login_attempts WHERE email = :email');
+        $statement->execute(array('email' => $account['email']));
+
         unset($_SESSION['user']);   // in case someone was logged in in this browser
         redirect('login.php?password_reset=1');
     }
