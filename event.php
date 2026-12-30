@@ -174,6 +174,7 @@ require __DIR__ . '/includes/header.php';
           <button type="button" class="btn btn-secondary w-100" disabled>Only participants can register</button>
         <?php } else { ?>
           <form method="post" action="register.php">
+            <?php echo csrf_field(); ?>
             <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
             <button type="submit" class="btn btn-primary w-100">Register for this event</button>
           </form>

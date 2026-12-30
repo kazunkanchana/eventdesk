@@ -155,6 +155,7 @@ require __DIR__ . '/includes/header.php';
                     <!-- Cancel (FR-10): a POST form, because cancelling changes the database -->
                     <form method="post" action="registration-cancel.php" class="d-inline"
                           onsubmit="return confirm('Cancel this registration? Your QR code will stop working.');">
+                      <?php echo csrf_field(); ?>
                       <input type="hidden" name="registration_id" value="<?php echo e($row['registration_id']); ?>">
                       <button type="submit" class="btn btn-sm btn-outline-danger ms-2">Cancel</button>
                     </form>

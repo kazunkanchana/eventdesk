@@ -1,6 +1,7 @@
 <?php
-// event-publish.php: publish a draft event (FR-06).
+// event-publish.php: submit a draft event for approval (FR-06, FR-28).
 // POST only, owner only, and only when the event has at least one session.
+// The event becomes pending. The admin then publishes it or sends it back (admin-event-review.php).
 
 require_once __DIR__ . '/includes/init.php';
 require_role('organiser');
@@ -12,10 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $currentUser = current_user();
 $eventId = (int) post_value('event_id');
 
-// One query with every rule: this organiser's own draft, and it has at least one session
+// One query with every rule: this organiser's own draft, and it has at least one session.
+// An old review note is emptied, because the event is being submitted again.
 $pdo = db();
 $statement = $pdo->prepare("UPDATE events
-                            SET status = 'published'
+                            SET status = 'pending', review_note = NULL
                             WHERE event_id = :event_id
                               AND organiser_id = :organiser_id
                               AND status = 'draft'
@@ -23,7 +25,7 @@ $statement = $pdo->prepare("UPDATE events
 $statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
 
 if ($statement->rowCount() === 1) {
-    redirect('organiser-events.php?published=1');
+    redirect('organiser-events.php?submitted=1');
 } else {
-    redirect('organiser-events.php?not_published=1');
+    redirect('organiser-events.php?not_submitted=1');
 }

@@ -11,7 +11,6 @@ return array(
         'user'     => 'eventdesk_app',
         'password' => 'CHANGE_ME',
     ),
-    'organiser_code_hash' => 'CHANGE_ME (make one with password_hash)',
 
     'mail' => array(
         'host'       => 'sandbox.smtp.mailtrap.io',

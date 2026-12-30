@@ -16,7 +16,7 @@ $result = 'invalid';   // becomes 'verified' or 'expired' below
 if ($token !== '') {
     // 2. Find the account that is still waiting for this code.
     //    MySQL works out still_valid itself: 1 if the link was sent less than 24 hours ago, otherwise 0.
-    $statement = $pdo->prepare('SELECT user_id,
+    $statement = $pdo->prepare('SELECT user_id, account_status,
                                        (verification_sent_at > NOW() - INTERVAL 24 HOUR) AS still_valid
                                 FROM users
                                 WHERE verification_token = :token AND email_verified_at IS NULL');
@@ -33,6 +33,11 @@ if ($token !== '') {
                                         WHERE user_id = :user_id');
             $statement->execute(array('user_id' => $account['user_id']));
             $result = 'verified';
+
+            // A new organiser still has to be approved by the admin (FR-27)
+            if ($account['account_status'] === 'pending') {
+                $result = 'waiting';
+            }
         } else {
             $result = 'expired';
         }
@@ -52,6 +57,10 @@ require __DIR__ . '/includes/header.php';
         <?php if ($result === 'verified') { ?>
           <div class="alert alert-success">Your email address is confirmed. You can now log in.</div>
           <a href="login.php" class="btn btn-primary">Log in</a>
+        <?php } elseif ($result === 'waiting') { ?>
+          <div class="alert alert-success">Your email address is confirmed. The event host will now check your
+            organiser account, and we will email you when it has been approved.</div>
+          <a href="index.php" class="btn btn-outline-primary">Browse events</a>
         <?php } elseif ($result === 'expired') { ?>
           <div class="alert alert-warning">This link has expired, because it is more than 24 hours old.
             Please ask for a new link.</div>

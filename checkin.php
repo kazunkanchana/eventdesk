@@ -15,7 +15,7 @@ if (isset($_GET['event_id'])) {
 }
 
 // Load the event, but only if it belongs to this organiser
-$statement = $pdo->prepare("SELECT e.event_id, e.title,
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.status,
                                    (SELECT COUNT(*) FROM registrations r
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
@@ -58,7 +58,11 @@ require __DIR__ . '/includes/header.php';
     <h1 class="h3 mb-1">Check-in</h1>
     <p class="text-muted small mb-3"><?php echo e($event['title']); ?></p>
 
-    <?php if (count($sessions) === 0) { ?>
+    <?php if ($event['status'] !== 'published') { ?>
+
+      <div class="alert alert-warning">Check-in is only open for a published event.</div>
+
+    <?php } elseif (count($sessions) === 0) { ?>
 
       <div class="alert alert-warning">This event has no sessions yet. Add sessions before checking people in.</div>
 

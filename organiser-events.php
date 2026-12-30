@@ -23,11 +23,15 @@ if (isset($_GET['not_deleted'])) {
     $message = 'That event could not be deleted. Only your own draft events can be deleted.';
     $messageType = 'warning';
 }
-if (isset($_GET['published'])) {
-    $message = 'The event has been published. Participants can now see it.';
+if (isset($_GET['submitted'])) {
+    $message = 'The event has been sent to the admin. It appears on the Events page as soon as it is approved.';
 }
-if (isset($_GET['not_published'])) {
-    $message = 'That event could not be published. Only your own draft events with at least one session can be published.';
+if (isset($_GET['not_submitted'])) {
+    $message = 'That event could not be submitted. Only your own draft events with at least one session can be submitted.';
+    $messageType = 'warning';
+}
+if (isset($_GET['locked'])) {
+    $message = 'A completed event can no longer be changed, because its certificates depend on it.';
     $messageType = 'warning';
 }
 if (isset($_GET['completed'])) {
@@ -40,7 +44,7 @@ if (isset($_GET['not_completed'])) {
 
 // Read only this organiser's events, with the number of sessions and the first session time
 $pdo = db();
-$sql = 'SELECT e.event_id, e.title, e.venue, e.capacity, e.status,
+$sql = 'SELECT e.event_id, e.title, e.venue, e.capacity, e.status, e.review_note,
                COUNT(s.session_id) AS session_count,
                MIN(s.start_time) AS first_session
         FROM events e
@@ -88,30 +92,31 @@ require __DIR__ . '/includes/header.php';
       </thead>
       <tbody>
         <?php foreach ($events as $event) { ?>
-          <?php
-          // Choose a badge colour for the status
-          $badgeClass = 'bg-secondary';   // draft
-          if ($event['status'] === 'published') {
-              $badgeClass = 'bg-success';
-          } elseif ($event['status'] === 'completed') {
-              $badgeClass = 'bg-dark';
-          }
-          ?>
           <tr>
-            <td><?php echo e($event['title']); ?></td>
+            <td>
+              <?php echo e($event['title']); ?>
+              <?php if ($event['status'] === 'draft' && $event['review_note'] !== null) { ?>
+                <div class="small text-danger">Sent back: <?php echo e($event['review_note']); ?></div>
+              <?php } ?>
+            </td>
             <td><?php echo e($event['venue']); ?></td>
             <td><?php echo e(format_datetime($event['first_session'])); ?></td>
             <td class="text-center"><?php echo e($event['session_count']); ?></td>
             <td class="text-center"><?php echo e($event['capacity']); ?></td>
-            <td><span class="badge <?php echo $badgeClass; ?>"><?php echo e(ucfirst($event['status'])); ?></span></td>
+            <td><span class="badge <?php echo event_status_badge($event['status']); ?>"><?php echo e(ucfirst($event['status'])); ?></span></td>
             <td class="text-end">
-              <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
-              <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
+              <?php if ($event['status'] !== 'completed') { ?>
+                <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-primary">Edit</a>
+              <?php } ?>
+              <?php if ($event['status'] === 'published') { ?>
+                <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Check-in</a>
+              <?php } ?>
               <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-outline-secondary">Report</a>
                 <?php if ($event['status'] === 'published') { ?>
                 <!-- Complete (FR-06): event-complete.php checks again that the last session has ended -->
                 <form method="post" action="event-complete.php" class="d-inline"
                         onsubmit="return confirm('Mark this event as completed? Check-in closes and certificates can then be generated.');">
+                  <?php echo csrf_field(); ?>
                     <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
                     <button type="submit" class="btn btn-sm btn-outline-dark">Complete</button>
                 </form>
@@ -119,6 +124,7 @@ require __DIR__ . '/includes/header.php';
                 <?php if ($event['status'] === 'draft') { ?>
                 <form method="post" action="event-delete.php" class="d-inline"
                         onsubmit="return confirm('Delete this draft event and its sessions? This cannot be undone.');">
+                  <?php echo csrf_field(); ?>
                     <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
                     <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                 </form>

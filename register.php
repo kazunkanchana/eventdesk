@@ -16,6 +16,15 @@ $currentUser = current_user();
 $eventId = (int) post_value('event_id');
 $pdo = db();
 
+// Two people can press Register for the last place at the same moment. Without a lock, both could read
+// "1 place left" and both would get it. So the reading and the saving happen in one transaction, and
+// FOR UPDATE locks the event's row: the second person waits here until the first one is finished,
+// and then reads the new number.
+$pdo->beginTransaction();
+$statement = $pdo->prepare('SELECT event_id FROM events WHERE event_id = :event_id FOR UPDATE');
+$statement->execute(array('event_id' => $eventId));
+$statement->fetch();
+
 // Load the event again from the database. The id came from the browser, so it is not trusted.
 $statement = $pdo->prepare("SELECT e.event_id, e.title, e.capacity, e.registration_deadline, e.status,
                                    (SELECT COUNT(*) FROM registrations r
@@ -26,6 +35,7 @@ $statement->execute(array('event_id' => $eventId));
 $event = $statement->fetch();
 
 if ($event === false) {
+    $pdo->rollBack();   // end the transaction without saving anything
     show_not_found('Event not found.');
 }
 
@@ -46,6 +56,7 @@ $now = date('Y-m-d H:i:s');   // the current time as text, in Sri Lankan time (s
 $problem = registration_problem($event, $alreadyRegistered, $now);
 
 if ($problem !== '') {
+    $pdo->rollBack();   // end the transaction without saving anything
     $pageTitle = 'Registration not possible';
     require __DIR__ . '/includes/header.php';
     echo '<div class="alert alert-warning">' . e($problem) . '</div>';
@@ -89,6 +100,10 @@ if ($cancelledRow !== false) {
     $registrationId = $pdo->lastInsertId();
     $registrationId = (int) $registrationId;
 }
+
+// Save the registration and unlock the event. The email comes after this, because sending it takes
+// a few seconds and other people should not have to wait for that.
+$pdo->commit();
 
 // Send the confirmation email with the QR code (FR-11). A failed email does not undo the registration.
 $emailSent = send_confirmation_email($pdo, $registrationId);

@@ -14,7 +14,7 @@ $sessionId = (int) post_value('session_id');
 $pdo = db();
 
 // Find the session's event, but only if this organiser owns it
-$statement = $pdo->prepare('SELECT s.event_id
+$statement = $pdo->prepare('SELECT s.event_id, e.status
                             FROM sessions s
                             JOIN events e ON e.event_id = s.event_id
                             WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
@@ -26,6 +26,11 @@ if ($found === false) {
 }
 
 $eventId = (int) $found['event_id'];
+
+// The certificates of a completed event depend on its sessions, so they can no longer change
+if ($found['status'] === 'completed') {
+    redirect('organiser-events.php?locked=1');
+}
 
 try {
     $statement = $pdo->prepare('DELETE FROM sessions WHERE session_id = :session_id');

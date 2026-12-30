@@ -23,8 +23,16 @@ EventDesk is a web application for registering people for events and recording t
    - `02_create_app_user.sql`: copy `02_create_app_user.example.sql` to this name first and replace `CHANGE_ME` with a strong password
    - `03_schema.sql`
    - `04_seed.sql`: replace the `PASTE_..._HASH` placeholders with password hashes first (see below)
-5. Copy `config/config.example.php` to `config/config.php` and fill in the app account's password and the organiser code hash.
+   - `05_email_verification.sql`
+   - `06_admin_accounts.sql`
+5. Copy `config/config.example.php` to `config/config.php` and fill in the app account's password and the mail settings (a free Mailtrap sandbox works).
 6. Start Apache in the XAMPP Control Panel and open http://localhost/eventdesk.
+7. Make the first admin account. In the project folder, run:
+
+   ```
+   C:\xampp\php\php.exe scripts\create-admin.php
+   ```
+8. For reminder emails, add a task in Windows Task Scheduler that runs `scripts\run-reminders.bat` every hour.
 
 `config/config.php` and `database/02_create_app_user.sql` hold real passwords, so they are listed in `.gitignore` and are never committed.
 
@@ -34,8 +42,20 @@ EventDesk is a web application for registering people for events and recording t
 php -r "echo password_hash('your-password', PASSWORD_DEFAULT);"
 ```
 
-Use this for the two seed users and for the organiser code.
+Use this for the two seed users.
 
-## Status
+## Roles
 
-Sign-up, login, role checks, events and sessions work. Registration, QR check-in, certificates and reports are the next stages.
+| Role | How the account starts | What it can do |
+| --- | --- | --- |
+| Participant | Signs up and confirms the email address | Register, cancel, show the QR code, download certificates |
+| Organiser | Signs up, confirms the email address and is approved by the admin | Create events, submit them for approval, check people in, complete events, issue certificates, export reports |
+| Admin | Made with `scripts/create-admin.php` | Approve organisers and events, suspend accounts, see all events |
+
+Every user can change their name and password on the profile page, and reset a forgotten password by email.
+
+## Tests
+
+```
+vendor\bin\phpunit
+```
