@@ -1,0 +1,12 @@
+# .htaccess: settings for Apache in this folder.
+# The addresses start with /eventdesk because the project is in C:\xampp\htdocs\eventdesk.
+
+# Our own page for addresses that do not exist
+ErrorDocument 404 /eventdesk/404.php
+
+# Do not show a list of files when someone opens a folder such as /eventdesk/assets/
+Options -Indexes
+
+# Folders that only the developer needs. The answer is "not found", as if they were not there.
+# .git holds the whole history of the code, so it must never be readable from a browser.
+RedirectMatch 404 ^/eventdesk/(\.git|vendor|tests)(/|$)

@@ -15,12 +15,13 @@ $user = current_user();   // null when nobody is logged in
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?php echo e($pageTitle); ?> | EventDesk</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <?php if (isset($pageBase)) { ?>
+    <!-- Only 404.php sets this: relative links start from this folder -->
+    <base href="<?php echo e($pageBase); ?>">
+  <?php } ?>
 
-  <!-- Inter font from Google Fonts. If it does not load, style.css falls back to the system font. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+  <!-- Bootstrap 5.3.9, kept in the project so EventDesk also works without internet -->
+  <link href="assets/vendor/bootstrap.min.css" rel="stylesheet">
 
   <!-- Our own styles. They load after Bootstrap so they can change its colours. -->
   <link href="assets/css/style.css" rel="stylesheet">

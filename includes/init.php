@@ -1,6 +1,22 @@
 <?php
 // init.php: the first file every page loads.
 
+// Errors: hide the details from visitors and write them to PHP's error log instead (see errors.php).
+// While developing, add 'show_errors' => true to config/config.php to see them on the page.
+require_once __DIR__ . '/errors.php';
+$config = require __DIR__ . '/../config/config.php';
+$showErrors = false;
+if (isset($config['show_errors'])) {
+    $showErrors = $config['show_errors'];
+}
+if ($showErrors === true) {
+    ini_set('display_errors', '1');
+} else {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+    set_exception_handler('show_error_page');   // PHP calls this function for an exception nobody caught
+}
+
 // Start (or carry on) the visitor's session, with safer cookie settings.
 session_start(array(
     'cookie_httponly' => true,   // JavaScript in the page cannot read the session cookie

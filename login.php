@@ -2,7 +2,7 @@
 // login.php: log in with email and password (FR-02).
 
 require_once __DIR__ . '/includes/init.php';
-require_once __DIR__ . '/includes/accounts.php';   // account_status_problem()
+require_once __DIR__ . '/includes/accounts.php';   // account_status_problem(), login_is_blocked()
 
 // Someone who is already logged in does not need to log in again
 if (current_user() !== null) {
@@ -51,8 +51,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($email === '' || $password === '') {
         $error = 'Please enter your email and password.';
     } else {
-        // Find the account with this email (a prepared statement, as in sign-up)
         $pdo = db();
+        $now = date('Y-m-d H:i:s');
+        $timestamp = strtotime('-15 minutes');
+        $fifteenMinutesAgo = date('Y-m-d H:i:s', $timestamp);
+
+        // Rows older than 15 minutes no longer count, so clear them out
+        $statement = $pdo->prepare('DELETE FROM login_attempts WHERE attempted_at <= :limit_time');
+        $statement->execute(array('limit_time' => $fifteenMinutesAgo));
+
+        // How many wrong passwords were there with this email address in the last 15 minutes?
+        // Without this limit, a program could try thousands of passwords (a brute force attack).
+        $statement = $pdo->prepare('SELECT COUNT(*) FROM login_attempts WHERE email = :email');
+        $statement->execute(array('email' => $email));
+        $failedCount = (int) $statement->fetchColumn();
+        $isBlocked = login_is_blocked($failedCount);
+
+        // Find the account with this email (a prepared statement, as in sign-up)
         $statement = $pdo->prepare('SELECT user_id, full_name, password_hash, role, email_verified_at,
                                            account_status, password_version
                                     FROM users
@@ -60,10 +75,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $statement->execute(array('email' => $email));
         $account = $statement->fetch();   // the row as an array, or false if no account has this email
 
-        // Check the password only if an account was found.
+        // Check the password only if an account was found and the login is not blocked.
         // password_verify() compares the typed password with the saved hash.
         $passwordIsCorrect = false;
-        if ($account !== false) {
+        if ($account !== false && $isBlocked === false) {
             $passwordIsCorrect = password_verify($password, $account['password_hash']);
         }
 
@@ -74,7 +89,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $statusProblem = account_status_problem($account['account_status']);
         }
 
-        if ($passwordIsCorrect === true && $account['email_verified_at'] === null) {
+        if ($isBlocked === true) {
+            // The same message for every address, whether or not it has an account
+            $error = 'Too many wrong passwords for this email address. Please wait 15 minutes, or use "Forgot your password?".';
+
+        } elseif ($passwordIsCorrect === true && $account['email_verified_at'] === null) {
             // Right password, but the email address has not been confirmed yet
             $error = 'Please confirm your email address first, using the link in the email we sent you.';
             $showResendLink = true;
@@ -85,7 +104,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } elseif ($passwordIsCorrect === true) {
 
-            // Correct: give the visitor a brand new session ID, then remember who they are
+            // Correct: the earlier wrong passwords no longer matter
+            $statement = $pdo->prepare('DELETE FROM login_attempts WHERE email = :email');
+            $statement->execute(array('email' => $email));
+
+            // Give the visitor a brand new session ID, then remember who they are
             session_regenerate_id(true);
 
             $_SESSION['user'] = array(
@@ -105,7 +128,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
         } else {
-            // The same message for a wrong email and a wrong password (see the note below)
+            // Remember this wrong password. An address with no account is counted too.
+            $statement = $pdo->prepare('INSERT INTO login_attempts (email, attempted_at) VALUES (:email, :attempted_at)');
+            $statement->execute(array('email' => $email, 'attempted_at' => $now));
+
+            // The same message for a wrong email and a wrong password, so nobody can find out who has an account
             $error = 'The email or password is not correct.';
         }
     }

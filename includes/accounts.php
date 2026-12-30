@@ -36,6 +36,16 @@ function account_status_problem($accountStatus)
     return 'This account is not active. Please contact the event host.';
 }
 
+// login_is_blocked() says whether there were too many wrong passwords.
+// $failedCount is the number of failed logins with one email address in the last 15 minutes.
+function login_is_blocked($failedCount)
+{
+    if ($failedCount >= 5) {
+        return true;
+    }
+    return false;
+}
+
 // reset_link_is_fresh() says whether a password reset link is still inside its 1-hour limit.
 // Both values are text such as 2026-12-30 14:00:00.
 function reset_link_is_fresh($sentAt, $now)

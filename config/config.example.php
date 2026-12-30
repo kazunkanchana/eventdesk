@@ -4,6 +4,9 @@
 // config.php is in .gitignore and must never be committed.
 
 return array(
+    // true shows PHP errors on the page while developing. Use false for the demo and on a real server.
+    'show_errors' => false,
+
     'db' => array(
         'host'     => 'localhost',
         'port'     => 3306,
