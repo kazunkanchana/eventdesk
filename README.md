@@ -35,7 +35,7 @@ EventDesk is a web application for registering people for events and recording t
    ```
    C:\xampp\php\php.exe scripts\create-admin.php
    ```
-8. For reminders and other waiting emails, add a task in Windows Task Scheduler that runs `scripts\run-reminders.bat` every 5 minutes. Keep its setting "Do not start a new instance".
+8. Emails about a cancelled or changed event are sent by the browser, straight after the organiser or admin presses the button. Reminders need Windows Task Scheduler, which also sends any email that is still waiting. Add a task in Windows Task Scheduler that runs `scripts\run-reminders.bat` every 5 minutes. Keep its setting "Do not start a new instance".
 
 `config/config.php` and `database/02_create_app_user.sql` hold real passwords, so they are listed in `.gitignore` and are never committed.
 
@@ -53,7 +53,7 @@ Use this for the two seed users.
 | --- | --- | --- |
 | Participant | Signs up and confirms the email address | Register, cancel, show the QR code, download certificates |
 | Organiser | Signs up, confirms the email address and is approved by the admin | Create events, submit them for approval, cancel them, check people in, complete events, issue certificates, export reports |
-| Admin | Made with `scripts/create-admin.php` | Approve organisers and events, suspend accounts, see all events |
+| Admin | Made with `scripts/create-admin.php` | Approve organisers and events, suspend accounts, see every event with its participants and attendance, see every account, send failed emails again |
 
 Every user can change their name and password on the profile page, and reset a forgotten password by email.
 

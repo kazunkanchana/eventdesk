@@ -110,4 +110,18 @@ class HelpersTest extends TestCase {
         $this->assertSame('', $result);
     }
 
+    public function testAccountStatusBadgeHasAColourForEveryStatus() {
+
+        $this->assertSame('bg-success', account_status_badge('active'));
+        $this->assertSame('bg-warning text-dark', account_status_badge('pending'));
+        $this->assertSame('bg-secondary', account_status_badge('suspended'));
+    }
+
+    public function testEmailTypeLabelMakesReadableText() {
+
+        $result = email_type_label('event_cancelled');
+
+        $this->assertSame('Event cancelled', $result);
+    }
+
 }

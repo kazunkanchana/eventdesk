@@ -22,6 +22,7 @@ return array(
         'password'   => 'PASTE_YOUR_MAILTRAP_PASSWORD',
         'from_email' => 'noreply@eventdesk.test',
         'from_name'  => 'EventDesk',
+        // 'pause_seconds' => 0,   // seconds between two emails: 11 if this line is left out (Mailtrap needs it)
         'site_url'   => 'http://localhost/eventdesk',
     ),
 );

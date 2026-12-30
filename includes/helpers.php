@@ -122,6 +122,25 @@ function event_status_badge($status)
     return 'bg-secondary';   // draft
 }
 
+// account_status_badge() does the same for the status of an account.
+function account_status_badge($status)
+{
+    if ($status === 'active') {
+        return 'bg-success';
+    }
+    if ($status === 'pending') {
+        return 'bg-warning text-dark';
+    }
+    return 'bg-secondary';   // rejected or suspended
+}
+
+// email_type_label() turns the email_type saved in email_log, such as event_cancelled, into Event cancelled.
+function email_type_label($emailType)
+{
+    $label = str_replace('_', ' ', $emailType);
+    return ucfirst($label);
+}
+
 // csrf_token() gives back this visitor's secret code, and makes one the first time it is needed.
 // CSRF means another website makes your browser send a form to EventDesk while you are logged in.
 // That site cannot read our pages, so it does not know the code and its form is refused.

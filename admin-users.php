@@ -100,17 +100,8 @@ require __DIR__ . '/includes/header.php';
       </thead>
       <tbody>
         <?php foreach ($users as $person) { ?>
-          <?php
-          // Badge colour for the account status
-          $badgeClass = 'bg-secondary';   // rejected or suspended
-          if ($person['account_status'] === 'active') {
-              $badgeClass = 'bg-success';
-          } elseif ($person['account_status'] === 'pending') {
-              $badgeClass = 'bg-warning text-dark';
-          }
-          ?>
           <tr>
-            <td><?php echo e($person['full_name']); ?></td>
+            <td><a href="admin-user.php?id=<?php echo e($person['user_id']); ?>"><?php echo e($person['full_name']); ?></a></td>
             <td>
               <?php echo e($person['email']); ?>
               <?php if ($person['email_verified_at'] === null) { ?>
@@ -118,7 +109,7 @@ require __DIR__ . '/includes/header.php';
               <?php } ?>
             </td>
             <td><?php echo e(ucfirst($person['role'])); ?></td>
-            <td><span class="badge <?php echo $badgeClass; ?>"><?php echo e(ucfirst($person['account_status'])); ?></span></td>
+            <td><span class="badge <?php echo account_status_badge($person['account_status']); ?>"><?php echo e(ucfirst($person['account_status'])); ?></span></td>
             <td><?php echo e(format_datetime($person['created_at'])); ?></td>
             <td class="text-end">
               <?php if ($person['role'] === 'admin') { ?>

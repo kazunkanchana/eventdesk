@@ -18,7 +18,7 @@ function log_activity($pdo, $userId, $action, $details)
     ));
 }
 
-// queue_email() puts one email in the waiting list. scripts/send-emails.php sends it later.
+// queue_email() puts one email in the waiting list. email-sender.php sends it a moment later.
 // $lines is a list of plain sentences, as in send_account_email() in mailer.php.
 function queue_email($pdo, $userId, $emailType, $subject, $lines, $linkText, $linkPage)
 {
@@ -50,4 +50,13 @@ function queue_email_to_registered($pdo, $eventId, $emailType, $subject, $lines,
         queue_email($pdo, $person['user_id'], $emailType, $subject, $lines, $linkText, $linkPage);
     }
     return count($people);
+}
+
+// count_waiting_emails() says how many emails still have to be sent. An email that has failed 3 times
+// is not counted: it waits until the admin presses "Send again" on admin-emails.php.
+function count_waiting_emails($pdo)
+{
+    $statement = $pdo->query('SELECT COUNT(*) FROM email_queue WHERE attempts < 3');
+    $count = (int) $statement->fetchColumn();
+    return $count;
 }

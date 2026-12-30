@@ -237,7 +237,8 @@ require __DIR__ . '/includes/header.php';
       <div class="card-body p-4">
         <p class="mb-2"><strong>Organiser:</strong> <?php echo e($event['full_name']); ?> (<?php echo e($event['email']); ?>)</p>
         <p class="mb-2"><strong>Venue:</strong> <?php echo e($event['venue']); ?></p>
-        <p class="mb-2"><strong>Registered:</strong> <?php echo e($registeredCount); ?> of <?php echo e($event['capacity']); ?></p>
+        <p class="mb-2"><strong>Registered:</strong> <?php echo e($registeredCount); ?> of <?php echo e($event['capacity']); ?>
+          (<a href="report.php?event_id=<?php echo e($eventId); ?>">see who registered</a>)</p>
         <p class="mb-2"><strong>Register by:</strong> <?php echo e(format_datetime($event['registration_deadline'])); ?></p>
         <p class="mb-2"><strong>Minimum attendance:</strong> <?php echo e($event['min_attendance_pct']); ?>% of sessions</p>
         <?php if ($event['description'] !== null && $event['description'] !== '') { ?>
