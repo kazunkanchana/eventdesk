@@ -141,6 +141,19 @@ function email_type_label($emailType)
     return ucfirst($label);
 }
 
+// menu_link() prints one link of the menu bar, and marks it when it is the page that is open now.
+// aria-current tells the same thing to people who use a screen reader.
+// An address with an id, such as event-form.php?id=3, is one event and not the menu page "New event".
+function menu_link($fileName, $text)
+{
+    $currentFile = basename($_SERVER['SCRIPT_NAME']);   // for example index.php
+    $extra = '';
+    if ($currentFile === $fileName && isset($_GET['id']) === false) {
+        $extra = ' active" aria-current="page';
+    }
+    echo '<li class="nav-item"><a class="nav-link' . $extra . '" href="' . e($fileName) . '">' . e($text) . '</a></li>';
+}
+
 // csrf_token() gives back this visitor's secret code, and makes one the first time it is needed.
 // CSRF means another website makes your browser send a form to EventDesk while you are logged in.
 // That site cannot read our pages, so it does not know the code and its form is refused.

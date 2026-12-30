@@ -252,7 +252,7 @@ require __DIR__ . '/includes/header.php';
       <p class="text-muted">This event has no sessions.</p>
     <?php } else { ?>
       <div class="table-responsive mb-4">
-        <table class="table align-middle bg-white">
+        <table class="table table-stack align-middle bg-white">
           <thead class="table-light">
             <tr>
               <th>Session</th>

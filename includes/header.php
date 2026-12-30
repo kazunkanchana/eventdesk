@@ -50,25 +50,25 @@ $user = current_user();   // null when nobody is logged in
 
       <!-- Left side: links that depend on the role -->
       <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link" href="index.php">Events</a></li>
+        <?php menu_link('index.php', 'Events'); ?>
 
         <?php if ($user !== null && $user['role'] === 'participant') { ?>
-          <li class="nav-item"><a class="nav-link" href="my-registrations.php">My registrations</a></li>
+          <?php menu_link('my-registrations.php', 'My registrations'); ?>
         <?php } ?>
 
         <?php if ($user !== null && $user['role'] === 'organiser') { ?>
-          <li class="nav-item"><a class="nav-link" href="organiser-events.php">My events</a></li>
-          <li class="nav-item"><a class="nav-link" href="event-form.php">New event</a></li>
+          <?php menu_link('organiser-events.php', 'My events'); ?>
+          <?php menu_link('event-form.php', 'New event'); ?>
         <?php } ?>
 
         <?php if ($user !== null && $user['role'] === 'admin') { ?>
-          <li class="nav-item"><a class="nav-link" href="admin.php">Admin panel</a></li>
-          <li class="nav-item"><a class="nav-link" href="admin-users.php">Users</a></li>
-          <li class="nav-item"><a class="nav-link" href="admin-events.php">All events</a></li>
-          <li class="nav-item"><a class="nav-link" href="admin-log.php">Activity</a></li>
+          <?php menu_link('admin.php', 'Admin panel'); ?>
+          <?php menu_link('admin-users.php', 'Users'); ?>
+          <?php menu_link('admin-events.php', 'All events'); ?>
+          <?php menu_link('admin-log.php', 'Activity'); ?>
         <?php } ?>
 
-        <li class="nav-item"><a class="nav-link" href="verify.php">Verify certificate</a></li>
+        <?php menu_link('verify.php', 'Verify certificate'); ?>
       </ul>
 
       <!-- Right side: who is logged in, or the login and sign-up links -->
@@ -79,10 +79,10 @@ $user = current_user();   // null when nobody is logged in
               <?php echo e($user['name']); ?> (<?php echo e($user['role']); ?>)
             </a>
           </li>
-          <li class="nav-item"><a class="nav-link" href="logout.php">Log out</a></li>
+          <?php menu_link('logout.php', 'Log out'); ?>
         <?php } else { ?>
-          <li class="nav-item"><a class="nav-link" href="login.php">Log in</a></li>
-          <li class="nav-item"><a class="nav-link" href="signup.php">Sign up</a></li>
+          <?php menu_link('login.php', 'Log in'); ?>
+          <?php menu_link('signup.php', 'Sign up'); ?>
         <?php } ?>
       </ul>
 

@@ -31,7 +31,7 @@ require __DIR__ . '/includes/header.php';
   <div class="alert alert-info">Nothing has been written down yet.</div>
 <?php } else { ?>
   <div class="table-responsive">
-    <table class="table align-middle bg-white">
+    <table class="table table-stack align-middle bg-white">
       <thead class="table-light">
         <tr>
           <th>When</th>

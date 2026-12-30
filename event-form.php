@@ -471,7 +471,7 @@ require __DIR__ . '/includes/header.php';
         <?php if (count($sessions) === 0) { ?>
           <p class="text-muted mb-0">No sessions yet. An event needs at least one session before it can be submitted.</p>
         <?php } else { ?>
-          <table class="table align-middle mb-0">
+          <table class="table table-stack align-middle mb-0">
             <thead class="table-light">
               <tr>
                 <th>Session</th>

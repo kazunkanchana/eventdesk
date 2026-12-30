@@ -107,7 +107,16 @@ require __DIR__ . '/includes/header.php';
 
   <!-- Left: description and sessions -->
   <div class="col-lg-8">
-    <h1 class="h3 mb-3"><?php echo e($event['title']); ?></h1>
+    <!-- The banner is drawn with CSS only (see .event-banner in style.css) -->
+    <div class="event-banner mb-3">
+      <h1 class="h3 mb-2"><?php echo e($event['title']); ?></h1>
+      <p class="mb-0">
+        <?php if ($sessionCount > 0) { ?>
+          <?php echo e(format_datetime($sessions[0]['start_time'])); ?>,
+        <?php } ?>
+        <?php echo e($event['venue']); ?>
+      </p>
+    </div>
 
     <?php if ($isPublic === false) { ?>
       <div class="alert alert-info">This event is not public yet (<?php echo e($event['status']); ?>).
@@ -120,9 +129,6 @@ require __DIR__ . '/includes/header.php';
         <?php echo nl2br(e($event['cancel_reason'])); ?>
       </div>
     <?php } ?>
-
-    <!-- Banner strip, drawn with CSS only (see .event-banner in style.css). A picture for each event is a planned improvement. -->
-    <div class="event-banner mb-3"></div>
 
     <?php if ($event['description'] !== null && $event['description'] !== '') { ?>
       <p class="text-muted"><?php echo nl2br(e($event['description'])); ?></p>
@@ -185,8 +191,12 @@ require __DIR__ . '/includes/header.php';
         </div>
 
         <div class="alert alert-warning small">
-          Certificate rule: attend at least <?php echo e($event['min_attendance_pct']); ?>% of sessions.
-          <?php if ($sessionCount > 0) { ?>
+          <?php if ($sessionCount === 1) { ?>
+            Certificate rule: attend the event.
+          <?php } else { ?>
+            Certificate rule: attend at least <?php echo e($event['min_attendance_pct']); ?>% of sessions.
+          <?php } ?>
+          <?php if ($sessionCount > 1) { ?>
             For this <?php echo e($sessionCount); ?>-session event that means
             <?php echo e($sessionsNeeded); ?> of <?php echo e($sessionCount); ?> sessions.
           <?php } ?>

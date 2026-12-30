@@ -101,7 +101,7 @@ require __DIR__ . '/includes/header.php';
   <!-- Left: registrations table -->
   <div class="col-lg-7">
     <div class="table-responsive">
-      <table class="table table-bordered bg-white align-middle small">
+      <table class="table table-stack table-bordered bg-white align-middle small">
         <thead class="table-light">
           <tr>
             <th>Event</th>
@@ -187,8 +187,9 @@ require __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <!-- Right: QR code card -->
-  <div class="col-lg-5">
+  <!-- Right: QR code card. order-first puts it above the table on a phone, because it is what
+       people need at the door. order-lg-last puts it back on the right on a laptop. -->
+  <div class="col-lg-5 order-first order-lg-last">
     <?php if ($selected !== null) { ?>
       <div class="card shadow-sm text-center">
         <div class="card-body">

@@ -21,6 +21,7 @@ if ($footerUser !== null && $footerUser['role'] !== 'participant' && isset($erro
 </footer>
 
 <script src="assets/vendor/bootstrap.bundle.min.js"></script>
+<script src="assets/js/tables.js"></script>
 <?php if ($waitingEmails > 0) { ?>
   <script src="assets/js/emails.js"></script>
 <?php } ?>

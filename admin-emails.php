@@ -65,7 +65,7 @@ require __DIR__ . '/includes/header.php';
   <p class="text-muted">No emails are waiting.</p>
 <?php } else { ?>
   <div class="table-responsive mb-4">
-    <table class="table align-middle bg-white">
+    <table class="table table-stack align-middle bg-white">
       <thead class="table-light">
         <tr>
           <th>To</th>
@@ -99,7 +99,7 @@ require __DIR__ . '/includes/header.php';
   <p class="text-muted">No emails have been sent yet.</p>
 <?php } else { ?>
   <div class="table-responsive">
-    <table class="table align-middle bg-white">
+    <table class="table table-stack align-middle bg-white">
       <thead class="table-light">
         <tr>
           <th>When</th>
