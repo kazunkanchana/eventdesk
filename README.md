@@ -57,6 +57,15 @@ Use this for the two seed users.
 
 Every user can change their name and password on the profile page, and reset a forgotten password by email.
 
+## Sample data for a demonstration
+
+```
+C:\xampp\php\php.exe scripts\demo-data.php
+C:\xampp\php\php.exe scripts\demo-data.php --remove
+```
+
+The first command adds one organiser, 60 participants and 13 events, with dates worked out from today. The second removes only this sample data.
+
 ## Tests
 
 ```

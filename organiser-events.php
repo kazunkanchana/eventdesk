@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/paging.php';   // page_count(), current_page(), show_page_links()
+require_once __DIR__ . '/includes/sorting.php';      // current_sort(), show_sort_link()
 require_role('organiser');   // only organisers may open this page
 
 $currentUser = current_user();
@@ -64,6 +65,15 @@ $offset = ($page - 1) * $perPage;
 
 // The events of this page, with their sessions, first session time and registrations (without those who
 // cancelled). Complete, Cancel and Delete are on the event's own page, report.php.
+// The headings people can click to sort this list. Without a click, the newest event comes first.
+$sort = current_sort(array(
+    'created' => 'e.created_at',
+    'title' => 'e.title',
+    'first' => 'first_session',
+    'registered' => 'registered_count',
+    'status' => 'e.status',
+), 'created', 'desc');
+
 $sql = "SELECT e.event_id, e.title, e.venue, e.capacity, e.status, e.review_note,
                COUNT(s.session_id) AS session_count,
                MIN(s.start_time) AS first_session,
@@ -73,8 +83,8 @@ $sql = "SELECT e.event_id, e.title, e.venue, e.capacity, e.status, e.review_note
         LEFT JOIN sessions s ON s.event_id = e.event_id
         WHERE e.organiser_id = :organiser_id
         GROUP BY e.event_id
-        ORDER BY e.created_at DESC, e.event_id DESC
-        LIMIT " . $perPage . ' OFFSET ' . $offset;
+        ORDER BY " . $sort['sql'] . ', e.event_id DESC
+        LIMIT ' . $perPage . ' OFFSET ' . $offset;
 $statement = $pdo->prepare($sql);
 $statement->execute(array('organiser_id' => $currentUser['id']));
 $events = $statement->fetchAll();   // every row, as a list of arrays
@@ -106,12 +116,12 @@ require __DIR__ . '/includes/header.php';
     <table class="table table-stack table-hover align-middle bg-white">
       <thead class="table-light">
         <tr>
-          <th>Title</th>
+          <th><?php show_sort_link('organiser-events.php', array(), $sort, 'title', 'Title'); ?></th>
           <th>Venue</th>
-          <th>First session</th>
+          <th><?php show_sort_link('organiser-events.php', array(), $sort, 'first', 'First session'); ?></th>
           <th class="text-center">Sessions</th>
-          <th class="text-center">Registered</th>
-          <th>Status</th>
+          <th class="text-center"><?php show_sort_link('organiser-events.php', array(), $sort, 'registered', 'Registered'); ?></th>
+          <th><?php show_sort_link('organiser-events.php', array(), $sort, 'status', 'Status'); ?></th>
           <th class="text-end">Actions</th>
         </tr>
       </thead>
@@ -146,7 +156,7 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
-  <?php show_page_links('organiser-events.php', array(), $page, $pages); ?>
+  <?php show_page_links('organiser-events.php', array('sort' => $sort['name'], 'dir' => $sort['direction']), $page, $pages); ?>
 
 <?php } ?>
 

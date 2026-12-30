@@ -8,6 +8,7 @@
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/attendance.php';   // the same attendance rule as the certificates
 require_once __DIR__ . '/includes/paging.php';       // page_count(), current_page(), show_page_links()
+require_once __DIR__ . '/includes/sorting.php';      // current_sort(), show_sort_link()
 require_one_of_roles(array('organiser', 'admin'));
 
 $currentUser = current_user();
@@ -85,6 +86,13 @@ if ($search !== '') {
     $params['search_email'] = '%' . $search . '%';
 }
 
+// The headings people can click to sort this list
+$sort = current_sort(array(
+    'name' => 'u.full_name',
+    'registered' => 'r.registered_at',
+    'attended' => 'attended',
+), 'name', 'asc');
+
 $statement = $pdo->prepare('SELECT COUNT(*) FROM registrations r JOIN users u ON u.user_id = r.user_id WHERE ' . $where);
 $statement->execute($params);
 $total = (int) $statement->fetchColumn();
@@ -100,7 +108,7 @@ $statement = $pdo->prepare("SELECT u.user_id, u.full_name, u.email, r.registered
                             JOIN users u ON u.user_id = r.user_id
                             LEFT JOIN certificates c ON c.registration_id = r.registration_id
                             WHERE " . $where . "
-                            ORDER BY u.full_name, r.registration_id
+                            ORDER BY " . $sort['sql'] . ", r.registration_id
                             LIMIT " . $perPage . " OFFSET " . $offset);
 $statement->execute($params);
 $participants = $statement->fetchAll();
@@ -384,6 +392,8 @@ require __DIR__ . '/includes/header.php';
   <form method="get" action="report.php" class="d-flex gap-2" role="search">
     <input type="hidden" name="event_id" value="<?php echo e($eventId); ?>">
     <input type="hidden" name="list" value="<?php echo e($list); ?>">
+    <input type="hidden" name="sort" value="<?php echo e($sort['name']); ?>">
+    <input type="hidden" name="dir" value="<?php echo e($sort['direction']); ?>">
     <input type="search" name="q" class="form-control form-control-sm" placeholder="Search name or email"
            aria-label="Search name or email" value="<?php echo e($search); ?>">
     <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
@@ -402,13 +412,14 @@ require __DIR__ . '/includes/header.php';
     <table class="table table-stack table-bordered bg-white align-middle">
       <thead class="table-light">
         <tr>
-          <th>Name</th>
+          <?php $listParams = array('event_id' => $eventId, 'list' => $list, 'q' => $search); ?>
+          <th><?php show_sort_link('report.php', $listParams, $sort, 'name', 'Name'); ?></th>
           <th>Email</th>
-          <th>Registered on</th>
+          <th><?php show_sort_link('report.php', $listParams, $sort, 'registered', 'Registered on'); ?></th>
           <?php if ($list === 'cancelled') { ?>
             <th>Cancelled on</th>
           <?php } else { ?>
-            <th>Sessions attended</th>
+            <th><?php show_sort_link('report.php', $listParams, $sort, 'attended', 'Sessions attended'); ?></th>
             <th>Attendance %</th>
             <th>Certificate</th>
           <?php } ?>
@@ -457,7 +468,7 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
-  <?php show_page_links('report.php', array('event_id' => $eventId, 'list' => $list, 'q' => $search), $page, $pages); ?>
+  <?php show_page_links('report.php', array('event_id' => $eventId, 'list' => $list, 'q' => $search, 'sort' => $sort['name'], 'dir' => $sort['direction']), $page, $pages); ?>
 <?php } ?>
 
 <a href="<?php echo e($backPage); ?>" class="btn btn-link px-0 mt-3">&larr; <?php echo e($backText); ?></a>
