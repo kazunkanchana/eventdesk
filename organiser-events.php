@@ -7,13 +7,10 @@ require_role('organiser');   // only organisers may open this page
 
 $currentUser = current_user();
 
-// Messages sent back from other pages, for example organiser-events.php?created=1
+// Messages sent back from other pages, for example organiser-events.php?updated=1
 $message = '';
 $messageType = 'success';   // the Bootstrap alert colour
 
-if (isset($_GET['created'])) {
-    $message = 'The event has been created as a draft.';
-}
 if (isset($_GET['updated'])) {
     $message = 'Your changes have been saved.';
 }
