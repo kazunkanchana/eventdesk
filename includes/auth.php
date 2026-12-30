@@ -64,11 +64,18 @@ function require_login()
 // require_role() lets only users with the given role ('organiser', 'participant' or 'admin') see the page
 function require_role($role)
 {
+    require_one_of_roles(array($role));
+}
+
+// require_one_of_roles() is for a page that more than one role may see, such as the event report:
+//   require_one_of_roles(array('organiser', 'admin'));
+function require_one_of_roles($roles)
+{
     require_login();   // first, they must be logged in at all
 
     $user = current_user();
 
-    if ($user['role'] !== $role) {
+    if (in_array($user['role'], $roles, true) === false) {
         // Logged in, but the wrong role: show "access denied" and stop
         http_response_code(403);   // 403 is the HTTP code for "forbidden"
         $pageTitle = 'Access denied';

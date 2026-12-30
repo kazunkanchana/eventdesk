@@ -27,7 +27,9 @@ $statement = $pdo->prepare("SELECT
     (SELECT COUNT(*) FROM users WHERE role = 'organiser' AND account_status = 'active') AS organisers,
     (SELECT COUNT(*) FROM events WHERE status = 'published') AS published_events,
     (SELECT COUNT(*) FROM registrations WHERE status = 'registered') AS registrations,
-    (SELECT COUNT(*) FROM email_queue) AS waiting_emails");
+    (SELECT COUNT(*) FROM certificates) AS certificates,
+    (SELECT COUNT(*) FROM email_log WHERE status = 'sent') AS sent_emails,
+    (SELECT COUNT(*) FROM email_queue WHERE attempts >= 3) AS failed_emails");
 $statement->execute();
 $totals = $statement->fetch();
 
@@ -51,6 +53,21 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title, e.venue, e.capacity, e.c
 $statement->execute();
 $pendingEvents = $statement->fetchAll();
 
+// Published events that are not over yet, the next one first
+$now = date('Y-m-d H:i:s');
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.capacity, u.full_name,
+                                   (SELECT MIN(s.start_time) FROM sessions s WHERE s.event_id = e.event_id) AS first_session,
+                                   (SELECT COUNT(*) FROM registrations r
+                                     WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
+                            FROM events e
+                            JOIN users u ON u.user_id = e.organiser_id
+                            WHERE e.status = 'published'
+                              AND EXISTS (SELECT 1 FROM sessions s WHERE s.event_id = e.event_id AND s.end_time > :now)
+                            ORDER BY first_session
+                            LIMIT 10");
+$statement->execute(array('now' => $now));
+$comingEvents = $statement->fetchAll();
+
 $pageTitle = 'Admin panel';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -61,36 +78,49 @@ require __DIR__ . '/includes/header.php';
   <div class="alert alert-<?php echo $messageType; ?>"><?php echo e($message); ?></div>
 <?php } ?>
 
+<!-- Each figure is a link to the list behind it -->
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-4 col-lg-2">
     <div class="card text-center h-100"><div class="card-body">
       <div class="text-muted small">Participants</div>
-      <div class="h3 mb-0"><?php echo e($totals['participants']); ?></div>
+      <a href="admin-users.php?role=participant" class="h3 mb-0 text-decoration-none"><?php echo e($totals['participants']); ?></a>
     </div></div>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-4 col-lg-2">
     <div class="card text-center h-100"><div class="card-body">
       <div class="text-muted small">Active organisers</div>
-      <div class="h3 mb-0"><?php echo e($totals['organisers']); ?></div>
+      <a href="admin-users.php?role=organiser" class="h3 mb-0 text-decoration-none"><?php echo e($totals['organisers']); ?></a>
     </div></div>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-4 col-lg-2">
     <div class="card text-center h-100"><div class="card-body">
       <div class="text-muted small">Published events</div>
-      <div class="h3 mb-0"><?php echo e($totals['published_events']); ?></div>
+      <a href="admin-events.php?status=published" class="h3 mb-0 text-decoration-none"><?php echo e($totals['published_events']); ?></a>
     </div></div>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-md-4 col-lg-2">
     <div class="card text-center h-100"><div class="card-body">
       <div class="text-muted small">Registrations</div>
-      <div class="h3 mb-0"><?php echo e($totals['registrations']); ?></div>
+      <a href="admin-events.php" class="h3 mb-0 text-decoration-none"><?php echo e($totals['registrations']); ?></a>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="text-muted small">Certificates</div>
+      <a href="admin-events.php?status=completed" class="h3 mb-0 text-decoration-none"><?php echo e($totals['certificates']); ?></a>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="text-muted small">Emails sent</div>
+      <a href="admin-emails.php" class="h3 mb-0 text-decoration-none"><?php echo e($totals['sent_emails']); ?></a>
     </div></div>
   </div>
 </div>
 
-<?php if ((int) $totals['waiting_emails'] > 0) { ?>
-  <p class="small text-muted">Emails waiting to be sent: <?php echo e($totals['waiting_emails']); ?>.
-    The scheduled task sends them every 5 minutes.</p>
+<?php if ((int) $totals['failed_emails'] > 0) { ?>
+  <div class="alert alert-warning">Emails that could not be sent: <?php echo e($totals['failed_emails']); ?>.
+    <a href="admin-emails.php">See them and send them again</a></div>
 <?php } ?>
 
 <!-- New organisers -->
@@ -162,6 +192,38 @@ require __DIR__ . '/includes/header.php';
             <td class="text-center"><?php echo e($event['session_count']); ?></td>
             <td class="text-end">
               <a href="admin-event-review.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-sm btn-primary">Review</a>
+            </td>
+          </tr>
+        <?php } ?>
+      </tbody>
+    </table>
+  </div>
+<?php } ?>
+
+<!-- Published events, with how many people have registered -->
+<h2 class="h5 mt-4">Coming events</h2>
+<?php if (count($comingEvents) === 0) { ?>
+  <p class="text-muted">No published events are coming up.</p>
+<?php } else { ?>
+  <div class="table-responsive">
+    <table class="table align-middle bg-white">
+      <thead class="table-light">
+        <tr>
+          <th>Event</th>
+          <th>Organiser</th>
+          <th>First session</th>
+          <th class="text-center">Registered</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($comingEvents as $event) { ?>
+          <tr>
+            <td><a href="report.php?event_id=<?php echo e($event['event_id']); ?>"><?php echo e($event['title']); ?></a></td>
+            <td><?php echo e($event['full_name']); ?></td>
+            <td><?php echo e(format_datetime($event['first_session'])); ?></td>
+            <td class="text-center">
+              <a href="report.php?event_id=<?php echo e($event['event_id']); ?>#participants" title="See who registered">
+                <?php echo e($event['registered_count']); ?> / <?php echo e($event['capacity']); ?></a>
             </td>
           </tr>
         <?php } ?>

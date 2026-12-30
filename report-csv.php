@@ -6,7 +6,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/attendance.php';   // attendance_percentage() and meets_attendance_rule()
-require_role('organiser');
+require_one_of_roles(array('organiser', 'admin'));
 
 $currentUser = current_user();
 $pdo = db();
@@ -16,16 +16,22 @@ if (isset($_GET['event_id'])) {
     $eventId = (int) $_GET['event_id'];
 }
 
-// 1. The event, only if it belongs to this organiser (the same owner check as report.php).
+// 1. The event. An organiser may download only their own events, the admin every event (as on report.php).
 // Someone else's event, or an id that does not exist, gets the normal "not found" page.
-$statement = $pdo->prepare('SELECT event_id, title, status, min_attendance_pct
-                            FROM events
-                            WHERE event_id = :event_id AND organiser_id = :organiser_id');
-$statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
+$ownerRule = '';
+$params = array('event_id' => $eventId);
+if ($currentUser['role'] !== 'admin') {
+    $ownerRule = ' AND e.organiser_id = :organiser_id';
+    $params['organiser_id'] = $currentUser['id'];
+}
+$statement = $pdo->prepare('SELECT e.event_id, e.title, e.status, e.min_attendance_pct
+                            FROM events e
+                            WHERE e.event_id = :event_id' . $ownerRule);
+$statement->execute($params);
 $event = $statement->fetch();
 
 if ($event === false) {
-    show_not_found('Event not found. Open the report from the My events page.');
+    show_not_found('Event not found.');
 }
 
 // 2. How many sessions the event has, for the attendance percentage

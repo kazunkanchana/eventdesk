@@ -1,13 +1,14 @@
 <?php
-// report.php: event report for the organiser (FR-21). The figures are read from the database,
-// so they show zero until participants register and check in. Certificates are generated from here
+// report.php: everything about one event on one page (FR-21): its details, who registered, who cancelled,
+// the attendance and the certificates. The organiser opens it from My events, the admin from All events.
+// The figures are read from the database, so they show zero until participants register and check in. Certificates are generated from here
 // once the event is completed (FR-18). The Export CSV button downloads the participant table
 // as a file from report-csv.php (FR-22).
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/attendance.php';   // the same attendance rule as the certificates
 require_once __DIR__ . '/includes/paging.php';       // page_count(), current_page(), show_page_links()
-require_role('organiser');
+require_one_of_roles(array('organiser', 'admin'));
 
 $currentUser = current_user();
 $pdo = db();
@@ -17,8 +18,18 @@ if (isset($_GET['event_id'])) {
     $eventId = (int) $_GET['event_id'];
 }
 
-// The event, with its registration and certificate counts, only if it belongs to this organiser
-$statement = $pdo->prepare("SELECT e.event_id, e.title, e.status, e.min_attendance_pct,
+// An organiser sees only their own events. The admin sees every event, but can change nothing here.
+$ownerRule = '';
+$params = array('event_id' => $eventId);
+if ($currentUser['role'] !== 'admin') {
+    $ownerRule = ' AND e.organiser_id = :organiser_id';
+    $params['organiser_id'] = $currentUser['id'];
+}
+
+// The event, with its organiser and its registration and certificate counts
+$statement = $pdo->prepare("SELECT e.event_id, e.title, e.description, e.venue, e.capacity, e.status,
+                                   e.registration_deadline, e.min_attendance_pct, e.review_note, e.cancel_reason,
+                                   o.full_name AS organiser_name, o.email AS organiser_email,
                                    (SELECT COUNT(*) FROM registrations r
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count,
                                    (SELECT COUNT(*) FROM registrations r
@@ -27,19 +38,20 @@ $statement = $pdo->prepare("SELECT e.event_id, e.title, e.status, e.min_attendan
                                      JOIN registrations r ON r.registration_id = c.registration_id
                                      WHERE r.event_id = e.event_id) AS certificate_count
                             FROM events e
-                            WHERE e.event_id = :event_id AND e.organiser_id = :organiser_id");
-$statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id']));
+                            JOIN users o ON o.user_id = e.organiser_id
+                            WHERE e.event_id = :event_id" . $ownerRule);
+$statement->execute($params);
 $event = $statement->fetch();
 
 if ($event === false) {
-    show_not_found('Event not found. Open the report from the My events page.');
+    show_not_found('Event not found.');
 }
 
 // Attendance per session.
 // Bug fix (F2): only check-ins of people who are still registered are counted. Before, a check-in
 // of someone who later cancelled was counted too, while registered_count leaves them out,
 // so a session could show 3 / 2 and a rate above 100%. The JOIN reaches the registration's status.
-$statement = $pdo->prepare("SELECT s.session_id, s.title, s.start_time,
+$statement = $pdo->prepare("SELECT s.session_id, s.title, s.start_time, s.end_time,
                                    (SELECT COUNT(*) FROM attendance a
                                      JOIN registrations r ON r.registration_id = a.registration_id
                                      WHERE a.session_id = s.session_id AND r.status = 'registered') AS checked_in
@@ -49,14 +61,20 @@ $statement = $pdo->prepare("SELECT s.session_id, s.title, s.start_time,
 $statement->execute(array('event_id' => $eventId));
 $sessions = $statement->fetchAll();
 
-// Participants who are registered, with how many sessions they attended and their certificate code.
+// Which people to list: those who are registered, or those who cancelled (report.php?list=cancelled)
+$list = 'registered';
+if (isset($_GET['list']) && $_GET['list'] === 'cancelled') {
+    $list = 'cancelled';
+}
+
+// The people, with how many sessions they attended and their certificate code.
 // The list can be long, so it is searched by name or email and shown 50 people at a time.
 $search = '';
 if (isset($_GET['q']) && is_string($_GET['q'])) {
     $search = trim($_GET['q']);
 }
-$where = "r.event_id = :event_id AND r.status = 'registered'";
-$params = array('event_id' => $eventId);
+$where = 'r.event_id = :event_id AND r.status = :list_status';
+$params = array('event_id' => $eventId, 'list_status' => $list);
 if ($search !== '') {
     $where = $where . ' AND (u.full_name LIKE :search_name OR u.email LIKE :search_email)';
     $params['search_name'] = '%' . $search . '%';
@@ -72,7 +90,7 @@ $page = current_page($pages);
 $offset = ($page - 1) * $perPage;
 
 // LEFT JOIN keeps people with no certificate in the list; their verification_code is then NULL.
-$statement = $pdo->prepare("SELECT u.full_name, u.email, c.verification_code,
+$statement = $pdo->prepare("SELECT u.user_id, u.full_name, u.email, r.registered_at, r.cancelled_at, c.verification_code,
                                    (SELECT COUNT(*) FROM attendance a WHERE a.registration_id = r.registration_id) AS attended
                             FROM registrations r
                             JOIN users u ON u.user_id = r.user_id
@@ -128,26 +146,47 @@ if ($event['registered_count'] > 0 && $sessionCount > 0) {   // avoid dividing b
     $attendanceRate = $rate . '%';
 }
 
-$pageTitle = 'Report';
+// Where the Back link goes, and what this person may do from here
+$backPage = 'organiser-events.php';
+$backText = 'Back to My events';
+$isOrganiser = true;
+if ($currentUser['role'] === 'admin') {
+    $backPage = 'admin-events.php';
+    $backText = 'Back to All events';
+    $isOrganiser = false;
+}
+
+$pageTitle = $event['title'];
 require __DIR__ . '/includes/header.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <h1 class="h3 mb-0">
-    Report: <?php echo e($event['title']); ?>
+    <?php echo e($event['title']); ?>
     <span class="badge <?php echo event_status_badge($event['status']); ?> align-middle fs-6"><?php echo e(ucfirst($event['status'])); ?></span>
   </h1>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="event.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-primary">Event page</a>
+    <?php if ($isOrganiser && $event['status'] !== 'completed' && $event['status'] !== 'cancelled') { ?>
+      <a href="event-form.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-primary">Edit</a>
+    <?php } ?>
+    <?php if ($isOrganiser && ($event['status'] === 'published' || $event['status'] === 'pending')) { ?>
+      <a href="checkin.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-primary">Check-in</a>
+    <?php } ?>
+    <?php if ($isOrganiser === false) { ?>
+      <!-- The admin approves, sends back or unpublishes an event on this page -->
+      <a href="admin-event-review.php?id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-primary">Review</a>
+    <?php } ?>
     <!-- FR-22: a plain link, because downloading a file changes nothing in the database -->
     <a href="report-csv.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-outline-secondary">Export CSV</a>
-    <?php if ($event['status'] === 'completed') { ?>
+    <?php if ($isOrganiser && $event['status'] === 'completed') { ?>
       <!-- FR-18: a POST form, because generating certificates changes the database -->
       <form method="post" action="certificates-generate.php" class="d-inline">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="event_id" value="<?php echo e($event['event_id']); ?>">
         <button type="submit" class="btn btn-primary">Generate certificates</button>
       </form>
-    <?php } else { ?>
+    <?php } elseif ($isOrganiser) { ?>
       <button type="button" class="btn btn-primary" disabled title="Mark the event as completed first">Generate certificates</button>
     <?php } ?>
   </div>
@@ -157,12 +196,33 @@ require __DIR__ . '/includes/header.php';
   <div class="alert alert-<?php echo $messageType; ?>"><?php echo e($message); ?></div>
 <?php } ?>
 
+<?php if ($event['status'] === 'cancelled') { ?>
+  <div class="alert alert-danger"><strong>Cancelled.</strong> Reason: <?php echo e($event['cancel_reason']); ?></div>
+<?php } elseif ($event['status'] === 'draft' && $event['review_note'] !== null) { ?>
+  <div class="alert alert-warning"><strong>Sent back by the admin:</strong> <?php echo e($event['review_note']); ?></div>
+<?php } ?>
+
+<!-- The event's details -->
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-6"><strong>Venue:</strong> <?php echo e($event['venue']); ?></div>
+      <div class="col-md-6"><strong>Register by:</strong> <?php echo e(format_datetime($event['registration_deadline'])); ?></div>
+      <div class="col-md-6"><strong>Organiser:</strong> <?php echo e($event['organiser_name']); ?> (<?php echo e($event['organiser_email']); ?>)</div>
+      <div class="col-md-6"><strong>Minimum attendance:</strong> <?php echo e($event['min_attendance_pct']); ?>% of sessions</div>
+      <?php if ($event['description'] !== null && $event['description'] !== '') { ?>
+        <div class="col-12"><strong>Description:</strong> <?php echo nl2br(e($event['description'])); ?></div>
+      <?php } ?>
+    </div>
+  </div>
+</div>
+
 <!-- Summary figures -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">
     <div class="card text-center h-100"><div class="card-body">
       <div class="text-muted small">Registered</div>
-      <div class="h3 mb-0"><?php echo e($event['registered_count']); ?></div>
+      <div class="h3 mb-0"><?php echo e($event['registered_count']); ?> <span class="fs-6 text-muted">of <?php echo e($event['capacity']); ?></span></div>
     </div></div>
   </div>
   <div class="col-6 col-md-3">
@@ -214,11 +274,13 @@ require __DIR__ . '/includes/header.php';
           }
 
           $timestamp = strtotime($sessionRow['start_time']);
-          $sessionDay = date('j M', $timestamp);   // for example 5 Dec
+          $sessionDay = date('j M Y', $timestamp);   // for example 5 Dec 2026
+          $startClock = date('H:i', $timestamp);
+          $endClock = date('H:i', strtotime($sessionRow['end_time']));
           ?>
           <tr>
             <td><?php echo $number; ?>. <?php echo e($sessionRow['title']); ?></td>
-            <td><?php echo e($sessionDay); ?></td>
+            <td><?php echo e($sessionDay); ?>, <?php echo e($startClock); ?> to <?php echo e($endClock); ?></td>
             <td>
               <a href="session-attendance.php?session_id=<?php echo e($sessionRow['session_id']); ?>" title="See who was checked in">
                 <?php echo e($sessionRow['checked_in']); ?> / <?php echo e($event['registered_count']); ?></a>
@@ -242,10 +304,17 @@ require __DIR__ . '/includes/header.php';
 <?php } ?>
 
 <!-- Participants -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+<div id="participants" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
   <h2 class="h5 mb-0">Participants</h2>
+  <div class="btn-group btn-group-sm">
+    <a href="report.php?event_id=<?php echo e($eventId); ?>#participants"
+       class="btn btn-outline-primary <?php if ($list === 'registered') { echo 'active'; } ?>">Registered (<?php echo e($event['registered_count']); ?>)</a>
+    <a href="report.php?event_id=<?php echo e($eventId); ?>&amp;list=cancelled#participants"
+       class="btn btn-outline-primary <?php if ($list === 'cancelled') { echo 'active'; } ?>">Cancelled (<?php echo e($event['cancelled_count']); ?>)</a>
+  </div>
   <form method="get" action="report.php" class="d-flex gap-2" role="search">
     <input type="hidden" name="event_id" value="<?php echo e($eventId); ?>">
+    <input type="hidden" name="list" value="<?php echo e($list); ?>">
     <input type="search" name="q" class="form-control form-control-sm" placeholder="Search name or email"
            aria-label="Search name or email" value="<?php echo e($search); ?>">
     <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
@@ -253,6 +322,8 @@ require __DIR__ . '/includes/header.php';
 </div>
 <?php if (count($participants) === 0 && $search !== '') { ?>
   <div class="alert alert-info small">No participants match your search.</div>
+<?php } elseif (count($participants) === 0 && $list === 'cancelled') { ?>
+  <div class="alert alert-info small">Nobody has cancelled their registration.</div>
 <?php } elseif (count($participants) === 0) { ?>
   <div class="alert alert-info small">
     No participants have registered yet.
@@ -264,9 +335,14 @@ require __DIR__ . '/includes/header.php';
         <tr>
           <th>Name</th>
           <th>Email</th>
-          <th>Sessions attended</th>
-          <th>Attendance %</th>
-          <th>Certificate</th>
+          <th>Registered on</th>
+          <?php if ($list === 'cancelled') { ?>
+            <th>Cancelled on</th>
+          <?php } else { ?>
+            <th>Sessions attended</th>
+            <th>Attendance %</th>
+            <th>Certificate</th>
+          <?php } ?>
         </tr>
       </thead>
       <tbody>
@@ -291,19 +367,30 @@ require __DIR__ . '/includes/header.php';
           }
           ?>
           <tr>
-            <td><?php echo e($person['full_name']); ?></td>
+            <td>
+              <?php if ($isOrganiser) { ?>
+                <?php echo e($person['full_name']); ?>
+              <?php } else { ?>
+                <a href="admin-user.php?id=<?php echo e($person['user_id']); ?>"><?php echo e($person['full_name']); ?></a>
+              <?php } ?>
+            </td>
             <td><?php echo e($person['email']); ?></td>
-            <td><?php echo e($person['attended']); ?> of <?php echo e($sessionCount); ?></td>
-            <td><?php echo e($percent); ?></td>
-            <td><?php echo e($certificate); ?></td>
+            <td><?php echo e(format_datetime($person['registered_at'])); ?></td>
+            <?php if ($list === 'cancelled') { ?>
+              <td><?php echo e(format_datetime($person['cancelled_at'])); ?></td>
+            <?php } else { ?>
+              <td><?php echo e($person['attended']); ?> of <?php echo e($sessionCount); ?></td>
+              <td><?php echo e($percent); ?></td>
+              <td><?php echo e($certificate); ?></td>
+            <?php } ?>
           </tr>
         <?php } ?>
       </tbody>
     </table>
   </div>
-  <?php show_page_links('report.php', array('event_id' => $eventId, 'q' => $search), $page, $pages); ?>
+  <?php show_page_links('report.php', array('event_id' => $eventId, 'list' => $list, 'q' => $search), $page, $pages); ?>
 <?php } ?>
 
-<a href="organiser-events.php" class="btn btn-link px-0 mt-3">&larr; Back to My events</a>
+<a href="<?php echo e($backPage); ?>" class="btn btn-link px-0 mt-3">&larr; <?php echo e($backText); ?></a>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

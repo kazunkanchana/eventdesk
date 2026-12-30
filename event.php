@@ -1,6 +1,7 @@
 <?php
 // event.php: public details of one published event, with its sessions (FR-07).
 // The Register button posts the event id to register.php (FR-08).
+// The organiser of the event and the admin can also open it before it is published, to see how it will look.
 
 require_once __DIR__ . '/includes/init.php';
 
@@ -11,20 +12,40 @@ if (isset($_GET['id'])) {
     $eventId = (int) $_GET['id'];
 }
 
-// Published, completed and cancelled events are public. Drafts and events waiting for approval stay hidden
-// ("not found"). A cancelled event is still shown, because the cancellation email links to it.
-$statement = $pdo->prepare("SELECT e.event_id, e.title, e.description, e.venue, e.capacity,
+$statement = $pdo->prepare("SELECT e.event_id, e.organiser_id, e.title, e.description, e.venue, e.capacity,
                                    e.registration_deadline, e.min_attendance_pct, e.status, e.cancel_reason,
                                    o.account_status AS organiser_status,
                                    (SELECT COUNT(*) FROM registrations r
                                      WHERE r.event_id = e.event_id AND r.status = 'registered') AS registered_count
                             FROM events e
                             JOIN users o ON o.user_id = e.organiser_id
-                            WHERE e.event_id = :event_id AND e.status IN ('published', 'completed', 'cancelled')");
+                            WHERE e.event_id = :event_id");
 $statement->execute(array('event_id' => $eventId));
 $event = $statement->fetch();
 
 if ($event === false) {
+    show_not_found('Event not found.');
+}
+
+// Is this the organiser of this event, or the admin?
+$currentUser = current_user();
+$canManage = false;
+if ($currentUser !== null && session_user_is_valid() === true) {
+    if ($currentUser['role'] === 'admin') {
+        $canManage = true;
+    }
+    if ($currentUser['role'] === 'organiser' && (int) $event['organiser_id'] === (int) $currentUser['id']) {
+        $canManage = true;
+    }
+}
+
+// Published, completed and cancelled events are public. For everyone else, drafts and events waiting for
+// approval are "not found". A cancelled event is still shown, because the cancellation email links to it.
+$isPublic = true;
+if ($event['status'] === 'draft' || $event['status'] === 'pending') {
+    $isPublic = false;
+}
+if ($isPublic === false && $canManage === false) {
     show_not_found('Event not found.');
 }
 
@@ -57,8 +78,6 @@ if ($deadline <= $now) {
     $deadlinePassed = true;
 }
 
-$currentUser = current_user();
-
 // Is the logged-in participant already registered for this event?
 // If yes, we show "You are registered" and a link to their QR code instead of the Register button.
 $myRegistrationId = 0;
@@ -89,6 +108,11 @@ require __DIR__ . '/includes/header.php';
   <!-- Left: description and sessions -->
   <div class="col-lg-8">
     <h1 class="h3 mb-3"><?php echo e($event['title']); ?></h1>
+
+    <?php if ($isPublic === false) { ?>
+      <div class="alert alert-info">This event is not public yet (<?php echo e($event['status']); ?>).
+        Only its organiser and the admin can open this page.</div>
+    <?php } ?>
 
     <?php if ($event['status'] === 'cancelled') { ?>
       <div class="alert alert-danger">
@@ -168,7 +192,11 @@ require __DIR__ . '/includes/header.php';
           <?php } ?>
         </div>
 
-        <?php if ($event['status'] === 'cancelled') { ?>
+        <?php if ($canManage) { ?>
+          <!-- The organiser of this event and the admin get a way to the people instead of the Register button -->
+          <a href="report.php?event_id=<?php echo e($event['event_id']); ?>" class="btn btn-primary w-100">
+            See who registered (<?php echo e($event['registered_count']); ?>)</a>
+        <?php } elseif ($event['status'] === 'cancelled') { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Event cancelled</button>
         <?php } elseif ($event['status'] === 'completed') { ?>
           <button type="button" class="btn btn-secondary w-100" disabled>Event completed</button>

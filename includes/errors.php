@@ -24,6 +24,7 @@ function show_error_page($exception)
         exit;
     }
 
+    $errorPage = true;   // footer.php reads this and leaves the database alone
     $message = 'Something went wrong on our side. Please try again in a few minutes.';
 
     // If the error came after the page had started, the menu is already there, so only add the message

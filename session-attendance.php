@@ -6,7 +6,7 @@
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/activity.php';   // log_activity()
 require_once __DIR__ . '/includes/paging.php';
-require_role('organiser');
+require_one_of_roles(array('organiser', 'admin'));
 
 $currentUser = current_user();
 $pdo = db();
@@ -16,21 +16,30 @@ if (isset($_GET['session_id'])) {
     $sessionId = (int) $_GET['session_id'];
 }
 
-// The session, only if its event belongs to this organiser
+// An organiser sees only their own events. The admin sees every event, but can change nothing here.
+$ownerRule = '';
+$params = array('session_id' => $sessionId);
+if ($currentUser['role'] !== 'admin') {
+    $ownerRule = ' AND e.organiser_id = :organiser_id';
+    $params['organiser_id'] = $currentUser['id'];
+}
+
+// The session, with its event
 $statement = $pdo->prepare('SELECT s.session_id, s.title, s.start_time, e.event_id, e.title AS event_title, e.status
                             FROM sessions s
                             JOIN events e ON e.event_id = s.event_id
-                            WHERE s.session_id = :session_id AND e.organiser_id = :organiser_id');
-$statement->execute(array('session_id' => $sessionId, 'organiser_id' => $currentUser['id']));
+                            WHERE s.session_id = :session_id' . $ownerRule);
+$statement->execute($params);
 $session = $statement->fetch();
 
 if ($session === false) {
     show_not_found('Session not found.');
 }
 
-// After the event is completed its certificates depend on this list, so it can no longer change
+// Only the organiser can undo a check-in. After the event is completed its certificates depend on this
+// list, so then it can no longer change.
 $canUndo = false;
-if ($session['status'] === 'published' || $session['status'] === 'pending') {
+if ($currentUser['role'] === 'organiser' && ($session['status'] === 'published' || $session['status'] === 'pending')) {
     $canUndo = true;
 }
 
@@ -159,6 +168,6 @@ require __DIR__ . '/includes/header.php';
   <?php show_page_links('session-attendance.php', array('session_id' => $sessionId), $page, $pages); ?>
 <?php } ?>
 
-<a href="report.php?event_id=<?php echo e($session['event_id']); ?>" class="btn btn-link px-0 mt-3">&larr; Back to the report</a>
+<a href="report.php?event_id=<?php echo e($session['event_id']); ?>" class="btn btn-link px-0 mt-3">&larr; Back to the event</a>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
