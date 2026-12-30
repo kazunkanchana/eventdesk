@@ -440,6 +440,8 @@ require __DIR__ . '/includes/header.php';
               <?php if (isset($errors['min_attendance_pct'])) { ?>
                 <div class="invalid-feedback"><?php echo e($errors['min_attendance_pct']); ?></div>
               <?php } ?>
+              <!-- With one session, every percentage rounds up to 1 of 1 (see meets_attendance_rule() in attendance.php) -->
+              <div class="form-text">For a one-day event, this means the person must attend.</div>
             </div>
           </div>
 
