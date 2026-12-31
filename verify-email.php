@@ -2,6 +2,7 @@
 // verify-email.php: confirms a new account's email address from the link in the verification email (FR-01).
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/email-sender.php';   // send_or_queue_email()
 
 // 1. Read the code from the link (verify-email.php?token=...)
 //    is_string() refuses tricks such as ?token[]=x, which would send a list instead of text
@@ -16,7 +17,7 @@ $result = 'invalid';   // becomes 'verified' or 'expired' below
 if ($token !== '') {
     // 2. Find the account that is still waiting for this code.
     //    MySQL works out still_valid itself: 1 if the link was sent less than 24 hours ago, otherwise 0.
-    $statement = $pdo->prepare('SELECT user_id, account_status,
+    $statement = $pdo->prepare('SELECT user_id, full_name, account_status,
                                        (verification_sent_at > NOW() - INTERVAL 24 HOUR) AS still_valid
                                 FROM users
                                 WHERE verification_token = :token AND email_verified_at IS NULL');
@@ -37,6 +38,15 @@ if ($token !== '') {
             // A new organiser still has to be approved by the admin (FR-27)
             if ($account['account_status'] === 'pending') {
                 $result = 'waiting';
+
+                // Tell every admin that somebody is waiting for a decision
+                $statement = $pdo->query("SELECT user_id FROM users WHERE role = 'admin' AND account_status = 'active'");
+                $admins = $statement->fetchAll();
+                $lines = array('A new organiser is waiting for approval: ' . $account['full_name'] . '. The email address is confirmed.');
+                foreach ($admins as $admin) {
+                    send_or_queue_email($pdo, $admin['user_id'], 'organiser_waiting', 'A new organiser is waiting for approval',
+                        $lines, 'Open the admin panel', 'admin.php');
+                }
             }
         } else {
             $result = 'expired';

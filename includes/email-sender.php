@@ -7,6 +7,17 @@
 require_once __DIR__ . '/mailer.php';     // send_account_email()
 require_once __DIR__ . '/activity.php';   // count_waiting_emails()
 
+// send_or_queue_email() sends one email straight away. If that fails, the email goes into the waiting list,
+// so it is tried again later and never lost. The pages of participants and visitors use it, because
+// the waiting list is only worked through while an organiser or an admin has a page open.
+function send_or_queue_email($pdo, $userId, $emailType, $subject, $lines, $linkText, $linkPage)
+{
+    $sent = send_account_email($pdo, $userId, $emailType, $subject, $lines, $linkText, $linkPage);
+    if ($sent === false) {
+        queue_email($pdo, $userId, $emailType, $subject, $lines, $linkText, $linkPage);
+    }
+}
+
 // send_next_email() sends the email that has waited longest. It gives back one word:
 //   'none'    no email is waiting
 //   'busy'    another copy is sending at this moment

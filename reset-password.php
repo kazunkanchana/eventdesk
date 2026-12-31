@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/accounts.php';   // password_problem(), reset_link_is_fresh()
+require_once __DIR__ . '/includes/email-sender.php';   // send_or_queue_email()
 
 $pdo = db();
 $now = date('Y-m-d H:i:s');
@@ -61,6 +62,11 @@ if ($linkIsValid === true && $_SERVER['REQUEST_METHOD'] === 'POST') {
         // The owner has proved who they are with the email link, so the login is open again
         $statement = $pdo->prepare('DELETE FROM login_attempts WHERE email = :email');
         $statement->execute(array('email' => $account['email']));
+
+        // Tell the owner, so they notice it if somebody else did this
+        $lines = array('The password of your EventDesk account has been changed. If you did not do this, please choose a new password straight away.');
+        send_or_queue_email($pdo, $account['user_id'], 'password_changed', 'Your EventDesk password was changed',
+            $lines, 'Choose a new password', 'forgot-password.php');
 
         unset($_SESSION['user']);   // in case someone was logged in in this browser
         redirect('login.php?password_reset=1');

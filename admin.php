@@ -10,7 +10,7 @@ $pdo = db();
 $message = '';
 $messageType = 'success';
 if (isset($_GET['done'])) {
-    $message = 'Your decision has been saved, and the organiser has been told by email.';
+    $message = 'Your decision has been saved, and the organiser is told by email.';
 }
 if (isset($_GET['email_failed'])) {
     $message = 'Your decision has been saved, but the email to the organiser could not be sent.';
@@ -41,6 +41,14 @@ $statement = $pdo->prepare("SELECT user_id, full_name, email, created_at
                             ORDER BY created_at");
 $statement->execute();
 $pendingOrganisers = $statement->fetchAll();
+
+// New organisers who have not confirmed their email address yet. They cannot be approved, but the admin should know.
+$statement = $pdo->prepare("SELECT COUNT(*)
+                            FROM users
+                            WHERE role = 'organiser' AND account_status = 'pending'
+                              AND email_verified_at IS NULL");
+$statement->execute();
+$unconfirmedCount = (int) $statement->fetchColumn();
 
 // Events that organisers have submitted
 $statement = $pdo->prepare("SELECT e.event_id, e.title, e.venue, e.capacity, e.change_note, u.full_name,
@@ -126,7 +134,7 @@ require __DIR__ . '/includes/header.php';
 <!-- New organisers -->
 <h2 class="h5">Organisers waiting for approval</h2>
 <?php if (count($pendingOrganisers) === 0) { ?>
-  <p class="text-muted">No organisers are waiting.</p>
+  <p class="text-muted">No organisers are waiting for your decision.</p>
 <?php } else { ?>
   <div class="table-responsive mb-4">
     <table class="table table-stack align-middle bg-white">
@@ -159,6 +167,11 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+<?php } ?>
+
+<?php if ($unconfirmedCount > 0) { ?>
+  <p class="text-muted">New organisers who have not confirmed their email address yet: <?php echo e($unconfirmedCount); ?>.
+    You can approve them after they open the link in their email. <a href="admin-users.php?role=organiser">See them</a></p>
 <?php } ?>
 
 <!-- Submitted events -->

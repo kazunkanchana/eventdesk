@@ -4,6 +4,7 @@
 // The event becomes pending. The admin then publishes it or sends it back (admin-event-review.php).
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/activity.php';   // queue_email_to_admins()
 require_role('organiser');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -29,6 +30,15 @@ $statement = $pdo->prepare("UPDATE events
 $statement->execute(array('event_id' => $eventId, 'organiser_id' => $currentUser['id'], 'now' => $now));
 
 if ($statement->rowCount() === 1) {
+    // Tell the admins that an event is waiting for a decision
+    $statement = $pdo->prepare('SELECT title FROM events WHERE event_id = :event_id');
+    $statement->execute(array('event_id' => $eventId));
+    $title = $statement->fetchColumn();
+
+    $lines = array($currentUser['name'] . ' has submitted "' . $title . '". Please check it.');
+    queue_email_to_admins($pdo, 'event_waiting', 'Waiting for approval: ' . $title,
+        $lines, 'Review the event', 'admin-event-review.php?id=' . $eventId);
+
     redirect('organiser-events.php?submitted=1');
 } else {
     redirect('organiser-events.php?not_submitted=1');

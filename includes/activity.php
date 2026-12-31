@@ -52,6 +52,18 @@ function queue_email_to_registered($pdo, $eventId, $emailType, $subject, $lines,
     return count($people);
 }
 
+// queue_email_to_admins() puts the same email in the waiting list for every admin,
+// for example when a new organiser or an event is waiting for a decision.
+function queue_email_to_admins($pdo, $emailType, $subject, $lines, $linkText, $linkPage)
+{
+    $statement = $pdo->query("SELECT user_id FROM users WHERE role = 'admin' AND account_status = 'active'");
+    $admins = $statement->fetchAll();
+
+    foreach ($admins as $admin) {
+        queue_email($pdo, $admin['user_id'], $emailType, $subject, $lines, $linkText, $linkPage);
+    }
+}
+
 // count_waiting_emails() says how many emails still have to be sent. An email that has failed 3 times
 // is not counted: it waits until the admin presses "Send again" on admin-emails.php.
 function count_waiting_emails($pdo)
