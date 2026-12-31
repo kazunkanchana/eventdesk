@@ -5,6 +5,7 @@
 // and the place is free again because the other pages only count rows with status 'registered'.
 
 require_once __DIR__ . '/includes/init.php';
+require_once __DIR__ . '/includes/email-sender.php';   // send_or_queue_email()
 require_role('participant');
 
 // Cancelling changes the database, so only a form sent with POST may do it
@@ -46,6 +47,21 @@ $statement->execute(array(
 ));
 
 if ($statement->rowCount() === 1) {
+    // Confirm it by email, like the registration itself
+    $statement = $pdo->prepare('SELECT e.event_id, e.title
+                                FROM registrations r
+                                JOIN events e ON e.event_id = r.event_id
+                                WHERE r.registration_id = :registration_id');
+    $statement->execute(array('registration_id' => $registrationId));
+    $event = $statement->fetch();
+
+    $lines = array(
+        'You have cancelled your registration for "' . $event['title'] . '". Your QR code for this event no longer works.',
+        'You can register again before the deadline, if places are left.',
+    );
+    send_or_queue_email($pdo, $currentUser['id'], 'registration_cancelled', 'Registration cancelled: ' . $event['title'],
+        $lines, 'Open the event', 'event.php?id=' . $event['event_id']);
+
     redirect('my-registrations.php?cancelled=1');
 } else {
     redirect('my-registrations.php?not_cancelled=1');

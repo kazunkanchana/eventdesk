@@ -2,6 +2,8 @@
 // events.php: the rules for changing an event after the admin has approved it (FR-29).
 // deadline_problem() uses format_datetime(), so helpers.php must be loaded first.
 
+require_once __DIR__ . '/activity.php';   // queue_email_to_admins()
+
 // event_changes() compares an event from the database with the new values from the form.
 // It gives back a list of sentences, one for each field that is different, or an empty list.
 // It uses no database, so PHPUnit can test it.
@@ -44,6 +46,17 @@ function event_changes($event, $newValues)
 // - A new event that was never approved matches neither, so nothing happens to it.
 function record_event_change($pdo, $eventId, $change)
 {
+    // The admins get one email when a published event comes back to them. For the next changes
+    // the event is already pending, so they are not told again.
+    $statement = $pdo->prepare('SELECT title, status FROM events WHERE event_id = :event_id');
+    $statement->execute(array('event_id' => $eventId));
+    $event = $statement->fetch();
+    if ($event !== false && $event['status'] === 'published') {
+        $lines = array('"' . $event['title'] . '" was changed after it was approved. Please check it again.');
+        queue_email_to_admins($pdo, 'event_waiting', 'Changed, waiting for approval: ' . $event['title'],
+            $lines, 'Review the event', 'admin-event-review.php?id=' . $eventId);
+    }
+
     $statement = $pdo->prepare("UPDATE events
                                 SET change_note = CONCAT_WS('\n', change_note, :new_line),
                                     status = IF(status = 'published', 'pending', status)

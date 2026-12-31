@@ -3,7 +3,8 @@
 // It has two forms. The hidden field "action" says which one was sent.
 
 require_once __DIR__ . '/includes/init.php';
-require_once __DIR__ . '/includes/accounts.php';   // password_problem()
+require_once __DIR__ . '/includes/accounts.php';       // password_problem()
+require_once __DIR__ . '/includes/email-sender.php';   // send_or_queue_email()
 require_login();
 
 $currentUser = current_user();
@@ -103,6 +104,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // account still has the old number, so auth.php logs it out.
             session_regenerate_id(true);
             $_SESSION['user']['password_version'] = (int) $account['password_version'] + 1;
+
+            // Tell the owner, so they notice it if somebody else did this
+            $lines = array('The password of your EventDesk account has been changed. If you did not do this, please choose a new password straight away.');
+            send_or_queue_email($pdo, $currentUser['id'], 'password_changed', 'Your EventDesk password was changed',
+                $lines, 'Choose a new password', 'forgot-password.php');
 
             redirect('profile.php?password_changed=1');
         }

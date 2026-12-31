@@ -1,5 +1,6 @@
 <?php
-// admin-users.php: every account, with a search and a Suspend or Reactivate button (FR-27).
+// admin-users.php: every account, with a search and the buttons that change an account (FR-27).
+// A new organiser can be approved or rejected here too, not only on the admin panel.
 
 require_once __DIR__ . '/includes/init.php';
 require_once __DIR__ . '/includes/paging.php';
@@ -10,7 +11,7 @@ $pdo = db();
 $message = '';
 $messageType = 'success';
 if (isset($_GET['done'])) {
-    $message = 'The account has been updated.';
+    $message = 'The account has been updated, and an email is on its way to the person.';
 }
 if (isset($_GET['not_done'])) {
     $message = 'That account could not be changed.';
@@ -115,18 +116,33 @@ require __DIR__ . '/includes/header.php';
               <?php if ($person['role'] === 'admin') { ?>
                 <span class="text-muted">-</span>
               <?php } elseif ($person['account_status'] === 'pending') { ?>
-                <a href="admin.php" class="btn btn-sm btn-outline-primary">Decide</a>
+                <!-- Approve is only possible after the person has confirmed the email address -->
+                <?php if ($person['email_verified_at'] === null) { ?>
+                  <div class="small text-muted mb-1">Waiting for the person to confirm the email address</div>
+                <?php } ?>
+                <form method="post" action="admin-user-status.php" class="d-inline">
+                  <?php echo csrf_field(); ?>
+                  <input type="hidden" name="user_id" value="<?php echo e($person['user_id']); ?>">
+                  <input type="hidden" name="return_to" value="users">
+                  <?php if ($person['email_verified_at'] !== null) { ?>
+                    <button type="submit" name="action" value="approve" class="btn btn-sm btn-success">Approve</button>
+                  <?php } ?>
+                  <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger"
+                          onclick="return confirm('Reject this organiser?');">Reject</button>
+                </form>
               <?php } elseif ($person['account_status'] === 'active') { ?>
                 <form method="post" action="admin-user-status.php" class="d-inline"
                       onsubmit="return confirm('Suspend this account? The person is logged out and cannot log in.');">
                   <?php echo csrf_field(); ?>
                   <input type="hidden" name="user_id" value="<?php echo e($person['user_id']); ?>">
+                  <input type="hidden" name="return_to" value="users">
                   <button type="submit" name="action" value="suspend" class="btn btn-sm btn-outline-danger">Suspend</button>
                 </form>
               <?php } else { ?>
                 <form method="post" action="admin-user-status.php" class="d-inline">
                   <?php echo csrf_field(); ?>
                   <input type="hidden" name="user_id" value="<?php echo e($person['user_id']); ?>">
+                  <input type="hidden" name="return_to" value="users">
                   <button type="submit" name="action" value="reactivate" class="btn btn-sm btn-outline-success">Reactivate</button>
                 </form>
               <?php } ?>
